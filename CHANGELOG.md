@@ -9,6 +9,21 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.2 — 2026-11-28
+
+Timer overlays can shrink to fit their rows, the 3D map gets a centre-on-me button, and the Dressing Room can turn textures upside down again for screenshots.
+
+### Highlights
+- **Fit height to rows** — a new per-window option for the Buffs, Detrimental, Filtered Timers and Custom Timers windows. The window shrinks to its rows and grows back as more land, never past the height you gave it. Drag the bottom edge to set a new cap. With Stack from bottom, the window grows upward and keeps its bottom edge, so the newest row stays put.
+- **Centre on me in 3D** — after zooming, panning or flying, the reticle above the compass (or C with the map focused) snaps the camera back to you, keeping its angle and distance.
+- **Upside-down Dressing Room** — by popular request, an Upright / Upside down toggle flips the model's textures for goofy screenshots. It works with stock and custom texture packs.
+
+### Fixes
+- **Upside-down textures** — stock (non-HD) character textures were drawn upside down in the Dressing Room, as were some bitmap zone textures on the 3D map. They're the right way up now (unless you ask otherwise).
+- **2D map controls** — the compass and centre button now sit bottom-right, as in 3D.
+- **Collapsed title bars** — a window folded by Collapse when idle now fades with the rest under Fade when inactive, instead of leaving an empty bar on screen.
+- **Fitted windows stacked from the top** — a short drag of the bottom edge no longer moves the window's top edge.
+
 ## v1.0.1 — 2026-11-27
 
 Hotfix for v1.0.0: raid trigger packs install, update and remove again, a failed update check no longer covers the app in error text, and CH Chain lanes no longer pause on landing.
