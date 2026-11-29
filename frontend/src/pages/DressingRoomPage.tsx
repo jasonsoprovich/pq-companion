@@ -20,6 +20,7 @@ import CharacterSubTabs from '../components/CharacterSubTabs'
 import { ItemIcon } from '../components/Icon'
 import { useActiveCharacter } from '../contexts/ActiveCharacterContext'
 import { useCachedState } from '../hooks/useCachedState'
+import { useStoredState } from '../hooks/useStoredState'
 import { charRaceLabel } from '../lib/enumsCache'
 import type { DressInfo } from '../components/models/ModelViewer'
 import { DRESS_SLOTS, MONK_CLASS, PLAYER_RACES, dressFor, isPlayerRace, loadEquippedItems } from '../lib/characterDress'
@@ -64,6 +65,7 @@ function pickValue(p: Preview | null, ownRace: number, illusions: Illusion[]): s
 export default function DressingRoomPage(): React.ReactElement {
   const { active } = useActiveCharacter()
   const [viewed, setViewed] = useCachedState('dressingRoom.character', active)
+  const [flipped, setFlipped] = useStoredState('dressingRoom.flipTextures', false)
   const [characters, setCharacters] = useState<Character[]>([])
   const [gender, setGender] = useState(0)
   const [luclin, setLuclin] = useState(false)
@@ -253,6 +255,11 @@ export default function DressingRoomPage(): React.ReactElement {
               value={luclin ? 1 : 0}
               onChange={(v) => change({ luclin: v === 1 })}
             />
+            <Toggle
+              options={[{ value: 0, label: 'Upright' }, { value: 1, label: 'Upside down' }]}
+              value={flipped ? 1 : 0}
+              onChange={(v) => setFlipped(v === 1)}
+            />
           </div>
           <div className="relative min-h-0 flex-1">
             {!viewed || race <= 0 ? (
@@ -268,6 +275,7 @@ export default function DressingRoomPage(): React.ReactElement {
                   model={{ race, gender: shownGender, luclin }}
                   dress={dress}
                   onDressed={setInfo}
+                  flipTextures={flipped}
                 />
               </Suspense>
             )}

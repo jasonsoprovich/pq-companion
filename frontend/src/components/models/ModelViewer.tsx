@@ -41,14 +41,53 @@ interface Stage {
   shown: { dispose: () => void } | null
   // The model framed last, so a change of outfit keeps the user's view.
   framed: string
+  // Puts back what flipMaps changed, while the textures are flipped.
+  unflip: (() => void) | null
 }
 
-export default function ModelViewer({ model, item, dress, onDressed, className }: {
+// FLIP_UV turns a material's texture coordinates upside down.
+const FLIP_UV = `#include <uv_vertex>
+#ifdef USE_MAP
+vMapUv.y = 1.0 - vMapUv.y;
+#endif
+#ifdef USE_EMISSIVEMAP
+vEmissiveMapUv.y = 1.0 - vEmissiveMapUv.y;
+#endif`
+
+// flipMaps draws object's textures upside down (the dressing room's toggle,
+// for goofy screenshots). It works on copies of the materials, as models
+// share theirs with other views, and returns how to undo it.
+function flipMaps(object: THREE.Object3D): () => void {
+  const undo: (() => void)[] = []
+  object.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    const was = o.material as THREE.Material | THREE.Material[]
+    const list = Array.isArray(was) ? was : [was]
+    const copies = list.map((m) => {
+      const c = m.clone()
+      c.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', FLIP_UV)
+      }
+      c.customProgramCacheKey = () => 'flipped-uv'
+      return c
+    })
+    o.material = Array.isArray(was) ? copies : copies[0]
+    undo.push(() => {
+      o.material = was
+      copies.forEach((c) => c.dispose())
+    })
+  })
+  return () => undo.forEach((fn) => fn())
+}
+
+export default function ModelViewer({ model, item, dress, onDressed, flipTextures, className }: {
   model?: CharacterModelRequest
   /** An item model to show instead (idfile, "IT10"). */
   item?: string
   dress?: ModelDress
   onDressed?: (info: DressInfo) => void
+  /** Draws the textures upside down, for fun. */
+  flipTextures?: boolean
   className?: string
 }): React.ReactElement {
   const host = useRef<HTMLDivElement>(null)
@@ -59,6 +98,8 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
   const dressKey = dress ? JSON.stringify(dress) : ''
   const onDressedRef = useRef(onDressed)
   onDressedRef.current = onDressed
+  const flipRef = useRef(!!flipTextures)
+  flipRef.current = !!flipTextures
 
   // The renderer, camera and controls live as long as the viewer.
   useEffect(() => {
@@ -111,13 +152,14 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
     const ro = new ResizeObserver(resize)
     ro.observe(el)
     resize()
-    stage.current = { renderer, scene, camera, controls, render, group, shown: null, framed: '' }
+    stage.current = { renderer, scene, camera, controls, render, group, shown: null, framed: '', unflip: null }
 
     return () => {
       cancelAnimationFrame(frame)
       offTexture()
       ro.disconnect()
       controls.dispose()
+      stage.current?.unflip?.()
       stage.current?.shown?.dispose()
       stage.current = null
       renderer.dispose()
@@ -140,6 +182,8 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
         it?.dispose()
         return
       }
+      s.unflip?.()
+      s.unflip = null
       s.group.clear()
       s.shown?.dispose()
       s.shown = it
@@ -152,6 +196,7 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
       it.object.position.sub(centre)
       const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.1)
       s.group.add(it.object)
+      if (flipRef.current) s.unflip = flipMaps(s.group)
       s.controls.target.set(0, 0, 0)
       s.camera.position.set(r * 1.4, r * 3.6, r * 1.2)
       s.camera.near = r / 100
@@ -183,6 +228,8 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
         c?.dispose()
         return
       }
+      s.unflip?.()
+      s.unflip = null
       s.group.clear()
       s.shown?.dispose()
       s.shown = c
@@ -191,6 +238,7 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
         return
       }
       s.group.add(c.object)
+      if (flipRef.current) s.unflip = flipMaps(s.group)
       const refKey = `${c.base.ref.archive}|${c.base.ref.code}`
       if (s.framed !== refKey) {
         // Models face world +y (raw +x after the map-space swap and the y
@@ -228,6 +276,15 @@ export default function ModelViewer({ model, item, dress, onDressed, className }
     // model is read for whether it's set; its fields are the deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [race, gender, zone, luclin, dressKey, item, !model])
+
+  // Flipping on or off redoes the shown model's materials in place.
+  useEffect(() => {
+    const s = stage.current
+    if (!s || !s.shown) return
+    s.unflip?.()
+    s.unflip = flipTextures ? flipMaps(s.group) : null
+    s.render()
+  }, [flipTextures])
 
   const message: Partial<Record<Status, string>> = {
     loading: 'Loading model…',
