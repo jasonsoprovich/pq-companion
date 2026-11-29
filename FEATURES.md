@@ -2532,6 +2532,17 @@ name-based path when a field is nil, so older Zeal is unaffected.
   actions, PoP flags read from Zeal's export, and `/mystats` captures the
   item mod2 stats section.
 
+## v1.0.2 — Fit height to rows, 3D centre-on-me
+
+- **Fit height to rows** — Buffs, Detrimental, Filtered Timers and
+  Custom Timers popouts can shrink to their rows and grow back up to
+  the saved height; with Stack from bottom they keep their bottom edge.
+- **3D Live Map centre-on-me** — a reticle above the compass (and C)
+  snaps the orbit point back to you; the 2D compass and reticle moved
+  bottom-right to match.
+- **Dressing Room texture flip** — an Upright / Upside down toggle,
+  remembered across restarts.
+
 ## Phase 11 — Project Website
 _Planned_
 
