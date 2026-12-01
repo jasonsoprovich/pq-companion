@@ -210,9 +210,14 @@ export default function DPSOverlayWindowPage(): React.ReactElement {
     return you > 0 ? `${topText} · You ${ordinal(you + 1)}` : topText
   })()
 
+  // "Last N fights" scope always has the pooled history to show, and in_combat
+  // drops between pulls (a ring event's waves), so only the live scope
+  // collapses when combat ends.
+  const active = !!combat?.in_combat ||
+    (windowMode && (windowFight?.combatants?.length ?? 0) > 0)
   useIdleCollapse({
     key: 'dps',
-    active: !!combat?.in_combat,
+    active,
     collapsed,
     ready: collapseReady,
     setCollapsed,
@@ -220,7 +225,7 @@ export default function DPSOverlayWindowPage(): React.ReactElement {
   })
   // A collapsed window is only its title bar: keep it through the inactive
   // fade while there's something to show, but let an idle one fade too.
-  const chrome = chromeFade || (collapsed && !!combat?.in_combat)
+  const chrome = chromeFade || (collapsed && active)
 
   return (
     <div
