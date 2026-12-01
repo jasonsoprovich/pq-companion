@@ -323,6 +323,16 @@ func TestRaidSim_CureAlerts(t *testing.T) {
 				}
 				n++
 				sim.gap()
+				if raidFadeLines[s.OnYou] {
+					// A player buff's fade logs the same line: alone it
+					// must not alert.
+					sim.at(0, s.OnYou)
+					if fires, _ := sim.take(); len(fires) != 0 {
+						t.Errorf("%s / %s: fade line %q alone fired %d triggers", d.Name, s.Name, s.OnYou, len(fires))
+					}
+					sim.gap()
+					sim.at(0, b.Name+" begins to cast a spell.")
+				}
 				sim.at(0, s.OnYou)
 				fires, _ := sim.take()
 				var cures []TriggerFired

@@ -145,6 +145,7 @@ func (d raidPackDef) build() TriggerPack {
 	// Cure alerts key on the on-you line: spells that share one (Wind of
 	// Tashanian / Howl of Tashan) become one alert naming them all.
 	cureNames := map[string][]string{}
+	cureCasters := map[string][]BossCaster{}
 	for _, b := range d.Bosses {
 		for _, s := range b.Spells {
 			if s.Counter == "" {
@@ -153,6 +154,9 @@ func (d raidPackDef) build() TriggerPack {
 			names := cureNames[s.OnYou]
 			if !containsString(names, s.Name) {
 				cureNames[s.OnYou] = append(names, s.Name)
+			}
+			if raidFadeLines[s.OnYou] && !s.Proc && !s.Scripted {
+				cureCasters[s.OnYou] = append(cureCasters[s.OnYou], BossCaster{Name: b.Name})
 			}
 		}
 	}
@@ -213,7 +217,7 @@ func (d raidPackDef) build() TriggerPack {
 			}
 			if s.Counter != "" && !cureDone[s.OnYou] {
 				cureDone[s.OnYou] = true
-				out = append(out, raidCureTrigger(d.Name, sh.spell, cureNames[s.OnYou]))
+				out = append(out, raidCureTrigger(d.Name, sh.spell, cureNames[s.OnYou], cureCasters[s.OnYou]))
 			}
 		}
 	}
@@ -299,17 +303,31 @@ var raidCounterColor = map[string]string{
 	"Curse":   "#a855f7",
 }
 
+// raidFadeLines are boss debuff on-you lines that a player buff also logs
+// when it fades, so the line alone can't say a debuff landed. A cure alert
+// on one of these only fires when a boss that casts the debuff was just seen
+// beginning a cast (Trigger.BossCasters on a timerless trigger), instead of
+// on every fade. TestRaidPacks_FadeLineCollisions keeps this in step with
+// quarm.db's spell_fades.
+var raidFadeLines = map[string]bool{
+	// Forlorn Deeds; also the fade of Selo`s Accelerando and Selo`s
+	// Accelerating Chorus.
+	"You slow down.": true,
+}
+
 // raidCureTrigger alerts when a curable boss debuff lands on you. names are
-// every spell in the pack that logs this on-you line.
-func raidCureTrigger(pack string, s raidSpell, names []string) Trigger {
+// every spell in the pack that logs this on-you line. casters, set only for
+// a raidFadeLines line, gate the alert on one of those bosses casting.
+func raidCureTrigger(pack string, s raidSpell, names []string, casters []BossCaster) Trigger {
 	cure := strings.ToLower(s.Counter)
 	label := strings.Join(names, " / ")
 	return Trigger{
-		Name:     label + " on you",
-		Enabled:  true,
-		Pattern:  `^` + lit(s.OnYou) + `$`,
-		PackName: pack,
-		SpellID:  s.ID,
+		Name:        label + " on you",
+		Enabled:     true,
+		Pattern:     `^` + lit(s.OnYou) + `$`,
+		PackName:    pack,
+		SpellID:     s.ID,
+		BossCasters: casters,
 		Actions: []Action{
 			{Type: ActionOverlayText, Text: strings.ToUpper(label) + " — cure " + cure, DurationSecs: 6, Color: raidCounterColor[s.Counter]},
 			{Type: ActionTextToSpeech, Text: s.Counter, Volume: 1.0},

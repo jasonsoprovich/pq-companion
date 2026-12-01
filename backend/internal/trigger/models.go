@@ -189,11 +189,21 @@ type BossCaster struct {
 	DurationSecs float64 `json:"duration_secs,omitempty"`
 }
 
-// bindsBossCaster reports whether t's timer resolves its target through the
-// boss-cast tracker: a detrimental timer with known casters and no capture
-// group of its own naming the target.
+// bindsBossCaster reports whether t fires through the boss-cast tracker: a
+// detrimental timer with known casters and no capture group of its own
+// naming the target, or a timerless alert with known casters (a raid cure
+// alert whose land line is also a player buff's fade, see raidFadeLines),
+// which then fires only when one of its casters was just seen casting or
+// is the live target.
 func (t *Trigger) bindsBossCaster() bool {
-	return len(t.BossCasters) > 0 && t.TimerType == TimerTypeDetrimental && t.TimerTargetCapture == ""
+	if len(t.BossCasters) == 0 || t.TimerTargetCapture != "" {
+		return false
+	}
+	switch t.TimerType {
+	case TimerTypeDetrimental, TimerTypeNone, "":
+		return true
+	}
+	return false
 }
 
 // SourceLog and SourcePipe are the legal values for Trigger.Source.

@@ -360,6 +360,50 @@ func TestRaidPacks_MatchQuarmDB(t *testing.T) {
 // TestRaidPacks_Shape checks the built triggers: RE2-only patterns, no two
 // triggers in a pack sharing a pattern, Who cards matching the /tell echo,
 // every event matching its script lines, and the credit in descriptions.
+// TestRaidPacks_FadeLineCollisions: a cure alert's on-you line that some
+// spell also logs as its fade message is in raidFadeLines (so the alert is
+// gated on the boss casting), and every raidFadeLines entry still is one.
+func TestRaidPacks_FadeLineCollisions(t *testing.T) {
+	conn := openQuarmDB(t).DB
+	fades := func(line string) []string {
+		rows, err := conn.Query(`SELECT name FROM spells_new WHERE spell_fades = ?`, line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var names []string
+		for rows.Next() {
+			var n string
+			if err := rows.Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			names = append(names, n)
+		}
+		return names
+	}
+	seen := map[string]bool{}
+	for _, d := range raidPackDefs() {
+		for _, b := range d.Bosses {
+			for _, s := range b.Spells {
+				if s.Counter == "" || seen[s.OnYou] {
+					continue
+				}
+				seen[s.OnYou] = true
+				if f := fades(s.OnYou); len(f) > 0 && !raidFadeLines[s.OnYou] {
+					t.Errorf("%s / %s: cure line %q is also the fade of %v; add it to raidFadeLines", d.Name, s.Name, s.OnYou, f)
+				}
+			}
+		}
+	}
+	for line := range raidFadeLines {
+		if !seen[line] {
+			t.Errorf("raidFadeLines %q is no cure alert's line", line)
+		} else if len(fades(line)) == 0 {
+			t.Errorf("raidFadeLines %q is no spell's fade any more", line)
+		}
+	}
+}
+
 func TestRaidPacks_Shape(t *testing.T) {
 	sampled := map[string]bool{}
 	for _, d := range raidPackDefs() {
