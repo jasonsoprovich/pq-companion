@@ -10,6 +10,7 @@ import {
 import { fmtClock, nextMilestone, useKillCounters, useNowSecs } from '../../hooks/useKillCounters'
 import type { KillCounter, KillCounterDef, KillCounterPreset } from '../../types/kills'
 import KillCounterEditor from './KillCounterEditor'
+import { ConfirmModal } from '../ConfirmModal'
 
 const ghostBtn: React.CSSProperties = {
   backgroundColor: 'var(--color-surface-2)',
@@ -32,6 +33,8 @@ export default function KillCountersTab(): React.ReactElement {
   const k = useKillCounters()
   const [presets, setPresets] = useState<KillCounterPreset[]>([])
   const [editing, setEditing] = useState<KillCounterDef | 'new' | null>(null)
+  const [confirming, setConfirming] =
+    useState<{ kind: 'reset' | 'delete'; counter: KillCounter } | null>(null)
   const [error, setError] = useState('')
   const anyClock = k.counters.some((c) => c.def.clock && c.clock_started_at > 0)
   const now = useNowSecs(anyClock, k.skewSecs)
@@ -154,12 +157,29 @@ export default function KillCountersTab(): React.ReactElement {
             last={i === k.counters.length - 1}
             onAct={(body) => k.act(c.def.id, body)}
             onEdit={() => setEditing(c.def)}
-            onDelete={() => {
-              if (window.confirm(`Delete counter "${c.def.name}"?`)) run(() => deleteKillCounter(c.def.id))
-            }}
+            onReset={() => setConfirming({ kind: 'reset', counter: c })}
+            onDelete={() => setConfirming({ kind: 'delete', counter: c })}
           />
         ))}
       </div>
+
+      {confirming && (
+        <ConfirmModal
+          title={confirming.kind === 'reset' ? 'Reset counter' : 'Delete counter'}
+          message={confirming.kind === 'reset'
+            ? `Reset "${confirming.counter.def.name}" to 0 and stop its clock?`
+            : `Delete "${confirming.counter.def.name}"? This can't be undone.`}
+          confirmLabel={confirming.kind === 'reset' ? 'Reset' : 'Delete'}
+          tone="danger"
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            const { kind, counter } = confirming
+            setConfirming(null)
+            if (kind === 'reset') k.act(counter.def.id, { action: 'reset' })
+            else run(() => deleteKillCounter(counter.def.id))
+          }}
+        />
+      )}
 
       {editing && (
         <KillCounterEditor
@@ -173,7 +193,7 @@ export default function KillCountersTab(): React.ReactElement {
 }
 
 function CounterCard({
-  counter: c, now, first, last, onAct, onEdit, onDelete,
+  counter: c, now, first, last, onAct, onEdit, onReset, onDelete,
 }: {
   counter: KillCounter
   now: number
@@ -181,6 +201,7 @@ function CounterCard({
   last: boolean
   onAct: (body: Parameters<ReturnType<typeof useKillCounters>['act']>[1]) => void
   onEdit: () => void
+  onReset: () => void
   onDelete: () => void
 }): React.ReactElement {
   const [setValue, setSetValue] = useState('')
@@ -255,8 +276,7 @@ function CounterCard({
           style={{ ...ghostBtn, color: 'var(--color-foreground)', width: 56, height: 24 }}
           title="Type a number and press Enter to set the count"
         />
-        <button style={iconBtn} title="Reset count and clock"
-          onClick={() => { if (window.confirm(`Reset "${c.def.name}" to 0?`)) onAct({ action: 'reset' }) }}>
+        <button style={iconBtn} title="Reset count and clock" onClick={onReset}>
           <RotateCcw size={12} />
         </button>
         {c.def.clock && (

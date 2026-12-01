@@ -7,7 +7,7 @@
  * The `theme` prop picks the colour set: 'panel' uses the app's CSS tokens,
  * 'overlay' uses the translucent-white palette every popout overlay uses.
  */
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { fmtClock, nextMilestone, useNowSecs } from '../../hooks/useKillCounters'
 import type { KillCounter, KillCounterAction } from '../../types/kills'
@@ -115,6 +115,15 @@ function CounterRow({
   now: number
   onAction?: (id: string, body: KillCounterAction) => void
 }): React.ReactElement {
+  // Reset asks for a second click (the button turns red for a few seconds)
+  // rather than a native confirm(), which is unthemed and too big for a
+  // small overlay window.
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
   const milestones = c.def.milestones ?? []
   const goal = c.def.goal || (milestones.length ? milestones[milestones.length - 1].at : 0)
   const done = goal > 0 && c.count >= goal
@@ -169,13 +178,20 @@ function CounterRow({
               <Plus size={10} />
             </button>
             <button
-              style={btn}
-              title="Reset count and clock"
+              style={armed
+                ? { ...btn, width: 'auto', padding: '0 5px', fontSize: 10, color: '#fff', background: '#b91c1c', borderColor: '#b91c1c' }
+                : btn}
+              title={armed ? 'Click again to reset to 0' : 'Reset count and clock'}
               onClick={() => {
-                if (window.confirm(`Reset "${c.def.name}" to 0?`)) onAction(c.def.id, { action: 'reset' })
+                if (!armed) {
+                  setArmed(true)
+                  return
+                }
+                setArmed(false)
+                onAction(c.def.id, { action: 'reset' })
               }}
             >
-              <RotateCcw size={10} />
+              {armed ? 'Reset?' : <RotateCcw size={10} />}
             </button>
           </span>
         )}
