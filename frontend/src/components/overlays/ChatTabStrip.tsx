@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import type { InteractionProps } from '../../hooks/useOverlayLock'
 import type { ChatTab } from '../../lib/chatTabs'
 import { isConvTab } from '../../lib/chatTabs'
 
@@ -129,8 +130,8 @@ export default function ChatTabStrip({
   onCloseAllRead: () => void
   fontPx: number
   interactive?: boolean
-  // Hover handlers that make a locked click-through window interactive.
-  interactionProps?: { onMouseEnter?: React.MouseEventHandler; onMouseLeave?: React.MouseEventHandler }
+  // Marks the strip as a hot region of a locked click-through window.
+  interactionProps?: InteractionProps
 }): React.ReactElement | null {
   const rowRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)

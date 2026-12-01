@@ -4,6 +4,7 @@ import { useOverlayPositionMode } from './useOverlayPositionMode'
 import { resolveFadeEnabled } from '../lib/overlays'
 import type { OverlayName } from '../lib/overlays'
 import { useOverlayStack } from './overlayStackContext'
+import { OVERLAY_CURSOR_EVENT } from './useOverlayLock'
 
 const POLL_INTERVAL = 3000
 
@@ -27,8 +28,9 @@ const DEFAULT_FADE_DELAY_MS = 2500
  * mouseenter/mouseleave. The overlay fills its frameless window, so any move
  * within the page is a move over the overlay; each move shows the chrome and
  * restarts a fade countdown, and the chrome fades once movement stops for the
- * delay. This works while locked too — setIgnoreMouseEvents is applied with
- * forward:true, so move events keep flowing during passthrough.
+ * delay. While locked the window is click-through and gets no mouse events,
+ * so the cursor reports useOverlayLock relays from the main process
+ * (OVERLAY_CURSOR_EVENT) count as movement too.
  *
  * Why movement and not mouseenter/mouseleave: in an Electron overlay the
  * leave event is frequently dropped. Toggling passthrough
@@ -131,9 +133,11 @@ function useWindowChromeFade(name: OverlayName, displayOnly: boolean): boolean {
       scheduleFade()
     }
     window.addEventListener('mousemove', onMove)
+    window.addEventListener(OVERLAY_CURSOR_EVENT, onMove)
     document.documentElement.addEventListener('mouseleave', onLeave)
     return () => {
       window.removeEventListener('mousemove', onMove)
+      window.removeEventListener(OVERLAY_CURSOR_EVENT, onMove)
       document.documentElement.removeEventListener('mouseleave', onLeave)
       clearFade()
     }

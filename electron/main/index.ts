@@ -4861,6 +4861,71 @@ ipcMain.handle('overlay:set-ignore-mouse-events', (event, ignore: boolean) => {
   win?.setIgnoreMouseEvents(ignore, { forward: true })
 })
 
+// ── Cursor tracking for locked overlays ──────────────────────────────────────
+//
+// A locked overlay is click-through and has to turn interactive again when the
+// cursor reaches its title bar (or its whole body, in "interactive" mode).
+// That used to rely on setIgnoreMouseEvents' forward:true, which on Windows
+// posts mouse moves to a child HWND Electron caches when the window is built.
+// Windows opened through the shared overlay host (window.open) never get that
+// handle cached, so nothing is forwarded: once the cursor left the header the
+// overlay stayed click-through for good, lock button included.
+//
+// So the main process watches the cursor instead. A locked overlay asks to be
+// watched; while the cursor is over its window it gets the position in CSS px
+// (and null when the cursor leaves), and the renderer hit-tests it against
+// the region that should capture the mouse. Polling runs only while some
+// overlay is watching.
+const CURSOR_POLL_MS = 50
+type CursorWatch = { win: BrowserWindow; inside: boolean; x: number; y: number }
+const cursorWatches = new Map<number, CursorWatch>()
+let cursorPollTimer: ReturnType<typeof setInterval> | null = null
+
+function pollOverlayCursor(): void {
+  const pt = screen.getCursorScreenPoint()
+  for (const [id, w] of cursorWatches) {
+    const { win } = w
+    if (win.isDestroyed()) {
+      cursorWatches.delete(id)
+      continue
+    }
+    const b = win.getContentBounds()
+    const inside = win.isVisible() &&
+      pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height
+    if (inside) {
+      const zoom = win.webContents.getZoomFactor() || 1
+      const x = Math.round((pt.x - b.x) / zoom)
+      const y = Math.round((pt.y - b.y) / zoom)
+      if (!w.inside || x !== w.x || y !== w.y) {
+        w.x = x
+        w.y = y
+        win.webContents.send('overlay:cursor', { x, y })
+      }
+    } else if (w.inside) {
+      win.webContents.send('overlay:cursor', null)
+    }
+    w.inside = inside
+  }
+  if (cursorWatches.size === 0 && cursorPollTimer) {
+    clearInterval(cursorPollTimer)
+    cursorPollTimer = null
+  }
+}
+
+ipcMain.handle('overlay:cursor-watch', (event, on: boolean) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win) return
+  const id = event.sender.id
+  if (!on) {
+    cursorWatches.delete(id)
+    return
+  }
+  // A fresh watch always reports the first position, even if the cursor is
+  // already inside (e.g. it's on the lock button that was just clicked).
+  cursorWatches.set(id, { win, inside: false, x: -1, y: -1 })
+  if (!cursorPollTimer) cursorPollTimer = setInterval(pollOverlayCursor, CURSOR_POLL_MS)
+})
+
 // ── IPC handlers — overlay lock state ────────────────────────────────────────
 
 ipcMain.handle('overlay:lock:get', (event) => {

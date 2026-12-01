@@ -303,6 +303,18 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.invoke('overlay:auto-open:set-enabled', enabled),
     setIgnoreMouseEvents: (ignore: boolean): Promise<void> =>
       ipcRenderer.invoke('overlay:set-ignore-mouse-events', ignore),
+    // Locked overlays: ask the main process to report the cursor position
+    // (CSS px, null once it leaves the window) so hover can re-enable input.
+    watchCursor: (on: boolean): Promise<void> =>
+      ipcRenderer.invoke('overlay:cursor-watch', on),
+    onCursor: (cb: (pt: { x: number; y: number } | null) => void): (() => void) => {
+      const listener = (
+        _e: Electron.IpcRendererEvent,
+        pt: { x: number; y: number } | null,
+      ): void => cb(pt)
+      ipcRenderer.on('overlay:cursor', listener)
+      return () => ipcRenderer.removeListener('overlay:cursor', listener)
+    },
     setTriggerMode: (mode: 'interactive' | 'passthrough' | 'hidden'): Promise<void> =>
       ipcRenderer.invoke('overlay:trigger:set-mode', mode),
     // Fired by the main process when the global Escape bail-out is hit during a

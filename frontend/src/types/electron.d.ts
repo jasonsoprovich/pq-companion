@@ -290,6 +290,8 @@ export interface ElectronAPI {
     layoutsMigrateDashboard: (dashboard: LayoutDashboard | null) => Promise<LayoutDashboardState>
     onLayoutsChanged: (cb: (state: LayoutState) => void) => () => void
     setIgnoreMouseEvents: (ignore: boolean) => Promise<void>
+    watchCursor?: (on: boolean) => Promise<void>
+    onCursor?: (cb: (pt: { x: number; y: number } | null) => void) => () => void
     setTriggerMode: (mode: 'interactive' | 'passthrough' | 'hidden') => Promise<void>
     onTriggerEscape: (cb: () => void) => () => void
     getLocked: () => Promise<boolean>

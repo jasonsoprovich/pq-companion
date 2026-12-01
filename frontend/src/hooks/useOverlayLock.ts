@@ -8,10 +8,22 @@ import { useOverlayStack } from './overlayStackContext'
 
 const MODE_POLL_INTERVAL = 3000
 
-type InteractionProps = {
+// The marker attribute tags the element that captures the mouse while the
+// overlay is locked (see the cursor watch below). The handler keys stay
+// optional for callers that chain their own hover logic onto the bundle.
+export type InteractionProps = {
+  'data-overlay-hot'?: ''
   onMouseEnter?: MouseEventHandler
   onMouseLeave?: MouseEventHandler
 }
+
+const HOT = { 'data-overlay-hot': '' } as const
+
+// Dispatched on window for every cursor report while locked, so the chrome
+// fade can treat it like a mouse move (real moves don't reach a click-through
+// window).
+export const OVERLAY_CURSOR_EVENT = 'pqc-overlay-cursor'
+
 
 /**
  * Manages an overlay popout window's lock state and its user-selectable
@@ -23,10 +35,13 @@ type InteractionProps = {
  * Locked: the window passes mouse events through to the game underneath via
  * Electron's setIgnoreMouseEvents. Click-through is a single window-global
  * flag, so a region can't be both passthrough AND interactive at once — it's
- * time-multiplexed by cursor position. forward:true keeps mouseenter/leave
- * flowing to the renderer even while passthrough is on, which is what drives
- * the auto-toggle. Move/resize stay disabled while locked (drag gated by the
- * no-drag class, resize turned off in the main process).
+ * time-multiplexed by cursor position. A click-through window gets no mouse
+ * events of its own, so the main process watches the cursor and reports it
+ * (see 'overlay:cursor-watch'); the hook hit-tests each report against the
+ * element tagged data-overlay-hot. Electron's forward:true can't be relied on
+ * for this: it never reaches windows opened by the shared overlay host.
+ * Move/resize stay disabled while locked (drag gated by the no-drag class,
+ * resize turned off in the main process).
  *
  * Which region re-enables interaction on hover depends on the per-overlay
  * `overlay_locked_modes` preference (see lib/overlays.ts):
@@ -40,7 +55,7 @@ type InteractionProps = {
  *
  * The hook hands each page two prop bundles to spread — `rootInteractionProps`
  * onto the root container and `headerInteractionProps` onto the title bar —
- * and wires the hover handlers into exactly one of them based on the mode.
+ * and puts the hot-region marker on exactly one of them based on the mode.
  *
  * The global "Position overlays" mode (useOverlayPositionMode) overrides all of
  * this: the main process makes every overlay interactive, so the hover toggling
@@ -123,35 +138,14 @@ function useWindowOverlayLock(name: OverlayName): OverlayLockResult {
     setLocked((prev) => {
       const next = !prev
       // setLocked in the main process applies setIgnoreMouseEvents(next) to
-      // sync the window state. When locking, the user just clicked the lock
-      // button (which lives in the header), so the cursor is over the header
-      // — re-assert interactive mode after the round-trip so the header stays
-      // clickable until the cursor actually leaves it.
-      const p = window.electron?.overlay?.setLocked(next)
-      if (next && p) {
-        p.then(() => window.electron?.overlay?.setIgnoreMouseEvents(false))
-         .catch(() => {})
-      }
+      // sync the window state. When locking, the cursor watch below starts
+      // right after and finds the cursor still on the header (the lock button
+      // was just clicked), so the header turns interactive again within one
+      // poll.
+      window.electron?.overlay?.setLocked(next)?.catch(() => {})
       return next
     })
   }, [])
-
-  // While locked, hovering the active region temporarily disables passthrough
-  // so clicks and scroll register; leaving it restores click-through.
-  const enableInteraction = useCallback(() => {
-    if (!locked) return
-    window.electron?.overlay?.setIgnoreMouseEvents(false)
-  }, [locked])
-
-  const enableClickThrough = useCallback(() => {
-    if (!locked) return
-    window.electron?.overlay?.setIgnoreMouseEvents(true)
-  }, [locked])
-
-  const handlers: InteractionProps = {
-    onMouseEnter: enableInteraction,
-    onMouseLeave: enableClickThrough,
-  }
 
   // Hide the title bar entirely while a display-only overlay is "set" — but not
   // while positioning, when it must be visible to grab. The class lives on the
@@ -214,16 +208,43 @@ function useWindowOverlayLock(name: OverlayName): OverlayLockResult {
     wasDisplayOnly.current = isDisplayOnly
   }, [mode, positioning])
 
-  // In "interactive" mode the whole root drives the toggle; in "clickthrough"
-  // mode only the header does. React's onMouseEnter/Leave are non-bubbling, so
-  // putting the handlers on the header alone keeps the body click-through:
-  // moving header → body fires the header's leave and restores passthrough.
-  // "display-only" wires up neither, so the overlay stays fully click-through.
-  // While positioning, the main process owns input state, so suspend the hover
-  // toggling to avoid fighting it.
+  // In "interactive" mode the whole root is the hot region; in "clickthrough"
+  // mode only the header is. "display-only" marks neither, so the overlay
+  // stays fully click-through. While positioning, the main process owns input
+  // state, so the hover toggling is suspended to avoid fighting it.
   const active = !positioning
-  const rootInteractionProps = active && mode === 'interactive' ? handlers : {}
-  const headerInteractionProps = active && mode === 'clickthrough' ? handlers : {}
+  const rootInteractionProps: InteractionProps = active && mode === 'interactive' ? HOT : {}
+  const headerInteractionProps: InteractionProps = active && mode === 'clickthrough' ? HOT : {}
+
+  // While locked (and not positioning or display-only), follow the cursor the
+  // main process reports: over a hot element → interactive, anywhere else or
+  // outside the window → click-through. Only state changes are sent.
+  const watching = locked && active && mode !== 'display-only'
+  useEffect(() => {
+    if (!watching) return
+    const api = window.electron?.overlay
+    if (!api?.watchCursor || !api.onCursor) return
+    let ignoring: boolean | null = null
+    const apply = (ignore: boolean): void => {
+      if (ignoring === ignore) return
+      ignoring = ignore
+      api.setIgnoreMouseEvents(ignore).catch(() => {})
+    }
+    const off = api.onCursor((pt) => {
+      if (!pt) {
+        apply(true)
+        return
+      }
+      window.dispatchEvent(new Event(OVERLAY_CURSOR_EVENT))
+      const el = document.elementFromPoint(pt.x, pt.y)
+      apply(!el?.closest('[data-overlay-hot]'))
+    })
+    api.watchCursor(true).catch(() => {})
+    return () => {
+      off()
+      api.watchCursor?.(false).catch(() => {})
+    }
+  }, [watching])
 
   // Whether per-row controls (e.g. a timer's remove button) can actually be
   // clicked right now, as opposed to merely being rendered. "interactive"
