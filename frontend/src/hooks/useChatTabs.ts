@@ -1,19 +1,16 @@
 /**
  * useChatTabs — the tabs layout of one chat window: its tabs, the active
- * one, unread counts and tell conversations.
+ * one, unread counts and tell conversations. The tab lists and the unread
+ * rules are pure helpers in lib/chatTabs; this hook holds the state.
  *
  * Unread counts only come from live appends (onAppend, fed by
  * useChatWindows), never from snapshots, so a history merge, refetch or
- * replay swap can't make anything look new. Lines you sent and lines on
- * screen (the active tab; any tell while the all-tells tab is active)
- * don't count. A count is capped at the lines its tab holds, which covers
- * Clear and scrollback eviction. With tell tabs on, the Tells tab's count
- * is the sum of the conversation counts: opening it reads them all.
+ * replay swap can't make anything look new.
  *
- * Tell conversations (and the active tab) persist per window in
- * localStorage. While a Log Feed replay runs they live in memory only,
- * starting blank, and the saved ones come back when it ends; counts are
- * cleared whenever replay starts or stops.
+ * Tell conversations (with their mute) and the active tab persist per
+ * window in localStorage. While a Log Feed replay runs they live in memory
+ * only, starting blank, and the saved ones come back when it ends; counts
+ * are cleared whenever replay starts or stops.
  *
  * persistKey null (the editor preview) keeps everything in memory.
  */
@@ -21,20 +18,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatLine, ChatWindowDef } from '../types/chatWindow'
 import {
   DEFAULT_MAX_TELL_TABS,
-  TELLS_TAB,
-  channelTabs,
+  afterConvClose,
+  applyAppend,
+  baseTabs,
   closeConv,
   convTabId,
   convTabs,
-  countTabFor,
   discoverConvs,
   enforceCap,
   isConvTab,
   lineInTab,
+  muteTab,
   openConv,
+  resolveActive,
+  selectTab,
+  setConvQuiet,
+  shownUnread,
+  tabLineCounts,
   tellTabsOn,
   type ChatTab,
   type Convs,
+  type Counts,
 } from '../lib/chatTabs'
 
 interface Saved {
@@ -64,6 +68,11 @@ export interface ChatTabsState {
   close: (id: string) => void
   closeAllRead: () => void
   unread: (id: string) => number
+  // Mute or unmute a conversation tab (custom and More tabs are muted by
+  // saving the window; see ChatWindowPage). Zeroes its count either way.
+  setConvMuted: (id: string, quiet: boolean) => void
+  // Zero a tab's count (after muting it).
+  clearCount: (id: string) => void
   // The active tab's lines (all lines when tabs are off).
   lines: ChatLine[]
   onAppend: (lines: ChatLine[], replay: boolean) => void
@@ -87,7 +96,7 @@ export function useChatTabs({
   const [saved] = useState(() => (replay ? {} : load(persistKey)))
   const [convs, setConvs] = useState<Convs>(() => (replay ? {} : saved.convs ?? {}))
   const [activeRaw, setActive] = useState<string>(saved.active ?? '')
-  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [counts, setCounts] = useState<Counts>({})
 
   // Replay start/stop: clear counts; swap to blank or saved conversations.
   const replayRef = useRef(replay)
@@ -100,40 +109,15 @@ export function useChatTabs({
 
   const tabs = useMemo<ChatTab[]>(() => {
     if (!def || !enabled) return []
-    return [...channelTabs(def, lines), ...(tellTabs ? convTabs(def, convs) : [])]
+    return [...baseTabs(def, lines), ...(tellTabs ? convTabs(def, convs) : [])]
   }, [def, enabled, tellTabs, lines, convs])
 
-  const active = tabs.some((t) => t.id === activeRaw) ? activeRaw : tabs[0]?.id ?? ''
-  const activeRef = useRef(active)
-  activeRef.current = active
-
-  // Lines per tab, for capping counts.
-  const tabLineCounts = useMemo(() => {
-    const out: Record<string, number> = {}
-    if (!enabled) return out
-    for (const l of lines) {
-      const ch = `ch:${l.channel}`
-      out[ch] = (out[ch] ?? 0) + 1
-      if (tellTabs && l.channel === 'tell') {
-        const id = countTabFor(l, true)
-        if (id !== ch) out[id] = (out[id] ?? 0) + 1
-      }
-    }
-    return out
-  }, [lines, enabled, tellTabs])
+  const active = resolveActive(activeRaw, tabs)
+  const lineCounts = useMemo(() => (enabled ? tabLineCounts(tabs, lines) : {}), [enabled, tabs, lines])
 
   const unread = useCallback(
-    (id: string): number => {
-      if (id === TELLS_TAB && tellTabs) {
-        let sum = 0
-        for (const [k, n] of Object.entries(counts)) {
-          if (isConvTab(k)) sum += Math.min(n, tabLineCounts[k] ?? 0)
-        }
-        return sum
-      }
-      return Math.min(counts[id] ?? 0, tabLineCounts[id] ?? 0)
-    },
-    [counts, tabLineCounts, tellTabs],
+    (id: string): number => shownUnread(id, counts, { tabs, tellTabs }, lineCounts),
+    [counts, tabs, tellTabs, lineCounts],
   )
 
   // Snapshot discovery of tell conversations.
@@ -160,54 +144,52 @@ export function useChatTabs({
     }
   }, [persistKey, replay, activeRaw, convs])
 
-  const select = useCallback(
-    (id: string) => {
-      setActive(id)
-      setCounts((c) => {
-        const next: Record<string, number> = { ...c, [id]: 0 }
-        if (id === TELLS_TAB && tellTabs) {
-          for (const k of Object.keys(next)) if (isConvTab(k)) next[k] = 0
-        }
-        return next
-      })
-    },
-    [tellTabs],
-  )
+  // The latest values for callbacks that must stay stable (onAppend is
+  // registered once by the page).
+  const live = useRef({ enabled, tellTabs, tabs, active, convs, lines })
+  live.current = { enabled, tellTabs, tabs, active, convs, lines }
 
-  const linesRef = useRef(lines)
-  linesRef.current = lines
+  const select = useCallback((id: string) => {
+    setActive(id)
+    const { tabs: t, tellTabs: tt } = live.current
+    setCounts((c) => selectTab(c, id, { tabs: t, tellTabs: tt }))
+  }, [])
 
-  const close = useCallback(
-    (id: string) => {
-      if (!isConvTab(id)) return
-      const peer = id.slice('tell:'.length)
-      setConvs((c) => closeConv(c, peer, linesRef.current))
-      setCounts((c) => {
-        const next = { ...c }
-        delete next[id]
-        return next
-      })
-      if (activeRef.current === id) setActive(TELLS_TAB)
-    },
-    [],
-  )
+  const close = useCallback((id: string) => {
+    if (!isConvTab(id)) return
+    const peer = id.slice('tell:'.length)
+    setConvs((c) => closeConv(c, peer, live.current.lines))
+    setCounts((c) => {
+      const next = { ...c }
+      delete next[id]
+      return next
+    })
+    if (live.current.active === id) {
+      setActive(afterConvClose(live.current.tabs.filter((t) => t.id !== id)))
+    }
+  }, [])
 
   const closeAllRead = useCallback(() => {
     setConvs((c) => {
       let out = c
       for (const [peer, rec] of Object.entries(c)) {
         const id = convTabId(peer)
-        if (rec.open && id !== activeRef.current && unread(id) === 0) out = closeConv(out, peer, linesRef.current)
+        if (rec.open && id !== live.current.active && unread(id) === 0) out = closeConv(out, peer, live.current.lines)
       }
       return out
     })
   }, [unread])
 
-  const stateRef = useRef({ enabled, tellTabs })
-  stateRef.current = { enabled, tellTabs }
+  const clearCount = useCallback((id: string) => setCounts((c) => muteTab(c, id)), [])
+
+  const setConvMuted = useCallback((id: string, quiet: boolean) => {
+    if (!isConvTab(id)) return
+    setConvs((c) => setConvQuiet(c, id.slice('tell:'.length), quiet))
+    setCounts((c) => muteTab(c, id))
+  }, [])
 
   const onAppend = useCallback((appended: ChatLine[], isReplay: boolean) => {
-    const { enabled: on, tellTabs: tt } = stateRef.current
+    const { enabled: on, tellTabs: tt, tabs: t, active: cur, convs: cv } = live.current
     if (!on) return
     if (tt) {
       for (const l of appended) {
@@ -215,27 +197,27 @@ export function useChatTabs({
       }
     }
     if (isReplay) return
-    const cur = activeRef.current
-    const add: Record<string, number> = {}
-    for (const l of appended) {
-      if (l.direction === 'out') continue
-      const id = countTabFor(l, tt)
-      if (id === cur) continue
-      if (tt && l.channel === 'tell' && cur === TELLS_TAB) continue
-      add[id] = (add[id] ?? 0) + 1
-    }
-    if (Object.keys(add).length === 0) return
-    setCounts((c) => {
-      const next = { ...c }
-      for (const [k, n] of Object.entries(add)) next[k] = (next[k] ?? 0) + n
-      return next
-    })
+    setCounts((c) =>
+      applyAppend(c, appended, { tabs: t, active: cur, tellTabs: tt, convQuiet: (p) => !!cv[p]?.quiet }),
+    )
   }, [])
 
-  const shown = useMemo(
-    () => (enabled && active ? lines.filter((l) => lineInTab(active, l)) : lines),
-    [enabled, active, lines],
-  )
+  const shown = useMemo(() => {
+    const tab = tabs.find((t) => t.id === active)
+    return enabled && tab ? lines.filter((l) => lineInTab(tab, l, tabs)) : lines
+  }, [enabled, active, tabs, lines])
 
-  return { enabled, tabs, active, select, close, closeAllRead, unread, lines: shown, onAppend }
+  return {
+    enabled,
+    tabs,
+    active,
+    select,
+    close,
+    closeAllRead,
+    unread,
+    setConvMuted,
+    clearCount,
+    lines: shown,
+    onAppend,
+  }
 }
