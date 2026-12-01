@@ -9,6 +9,28 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.3 — 2026-12-01
+
+Chat Windows get tabs you build yourself, with other log lines split into System, Combat, Spells and Loot. Built-in Plane of Earth kill counters run on their own, gear upgrades show on loot and item pages, and Raid Readiness opens on a raid composition summary.
+
+### Highlights
+- **Custom chat tabs** — put several channels in one tab (say, guild, group and tells together in a "Social" tab) and keep Guild in its own tab as well; a line shows in every tab that has its channel. Customize tabs in the window's Appearance settings to rename, recolor and drag them into any order. Lines no tab takes land in a "More" tab, so nothing goes missing.
+- **Other log lines, sorted** — instead of one "Other" bucket, pick System (zoning, MOTDs, camping, experience), Combat, Spells, Loot or Misc. Each kind gets its own color (MOTDs and the guild MOTD in yellow, like in game) and can have its own tab, so you can shrink the game's chat window to its input box.
+- **Mute any tab** — right-click a tab to turn off its glow and unread count (handy for a combat tab you rarely look at). Muted tabs show a bell-off icon.
+- **All chat in tabs preset** — a new starter chat window with Social, Guild, Channels and a muted Combat tab.
+- **Built-in kill counters run themselves** — the Plane of Earth ring counters no longer need installing. Each one appears only while its event is under way in your zone, and can be switched off on the Kill Tracker page. Mud, Vine and Dust Ring join Stone Ring, synced from the rings' wave announcements, and every ring resets when it's completed as well as when it fails.
+- **Gear upgrade badges everywhere** — the green "▲ +90 Range" pill now marks upgrades on an NPC's Loot tab and in Items search, and item pages say whether an item is an upgrade for your character.
+- **Raid Readiness summary** — the overlay now opens on a raid composition view: member count, a count per class, and the classes nobody covers (warrior, cleric, shaman and enchanter in red). The encounter check is one setting away.
+
+### Fixes
+- **Locked overlays unreachable** — on Windows, a locked overlay could become permanently click-through once the cursor left its title bar, lock button included. Locked overlays now stay reachable.
+- **AE mez on identical adds** — mezzing a pack of same-named mobs showed the timer for a second, then it vanished at the first break. The row now stays until the last one breaks, with a count (x3).
+- **Selo's fade fired a cure alert** — "You slow down." is also the Forlorn Deeds landing line, so Selo's wearing off set off the raid cure alert. The alert now needs the boss to have just started casting.
+- **DPS meter folding mid-event** — in the last-N-fights view the meter collapsed between waves. It stays open whenever it has fights to show.
+- **Kill counter resets** — reset and delete ask with the app's own dialog, and the overlay's reset button asks for a second click.
+- **Overlay settings table** — the per-overlay settings no longer run past the drawer's edge.
+- **Collapsed windows** — a folded window no longer shows a squeezed scrollbar under its title bar.
+
 ## v1.0.2 — 2026-11-28
 
 Timer overlays can shrink to fit their rows, the 3D map gets a centre-on-me button, and the Dressing Room can turn textures upside down again for screenshots.
