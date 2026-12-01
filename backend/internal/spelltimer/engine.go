@@ -2392,6 +2392,17 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 	// Recasting on the same target replaces the timer (refresh). No dedup
 	// against the same key is needed; with composite keys, recasts on the
 	// SAME target replace cleanly and casts on DIFFERENT targets coexist.
+	//
+	// A detrimental landing again on the same untagged key seconds after the
+	// last land is another same-named recipient of one cast (an AE mez on a
+	// pack of identical adds), not a refresh: count it, so each worn-off
+	// line takes one mob away instead of the first emptying the row.
+	timer.landedAt = landedAt
+	if prev := e.timers[key]; prev != nil && isDetrimentalCategory(timer.Category) &&
+		parseKeyTargetID(key) == 0 && !prev.landedAt.IsZero() &&
+		landedAt.Sub(prev.landedAt) <= sameCastLandWindow {
+		timer.Instances = max(prev.Instances, 1) + 1
+	}
 	e.timers[key] = timer
 	snap := e.snapshot(time.Now())
 	e.mu.Unlock()
@@ -3051,6 +3062,13 @@ func (e *Engine) removeOnKill(target string, viaCorpseTarget bool, trustPipeTarg
 			}
 		}
 		orphan := t.TargetName == "" && isDetrimentalCategory(t.Category) && !t.IsCharm
+		// One of several same-named mobs on an AE row died; the rest are
+		// still affected.
+		if match && keyID == 0 && t.Instances > 1 {
+			t.Instances--
+			removed++
+			continue
+		}
 		if match || orphan {
 			delete(e.timers, k)
 			removed++
@@ -3089,6 +3107,10 @@ func (e *Engine) removeOnKill(target string, viaCorpseTarget bool, trustPipeTarg
 //
 // An instance that still had stripMinRemaining to go is also offered to the
 // dispel detector (see strip.go) as a possible strip.
+// sameCastLandWindow is how far apart two lands of one AE cast can print.
+// EQ prints every recipient's land line within the same second or two.
+const sameCastLandWindow = 3 * time.Second
+
 func (e *Engine) removeFadedDetrimental(spellName string, at time.Time) {
 	self := normalizeNPCName(e.activePlayerName())
 	e.mu.Lock()
@@ -3108,6 +3130,15 @@ func (e *Engine) removeFadedDetrimental(spellName string, at time.Time) {
 		if best == "" || (tagged && !bestTagged) || t.ExpiresAt.Before(bestExp) {
 			best, bestExp, bestTagged = k, t.ExpiresAt, tagged
 		}
+	}
+	// A row standing for several same-named mobs from one AE cast loses one
+	// of them; the others are still affected.
+	if best != "" && e.timers[best].Instances > 1 {
+		e.timers[best].Instances--
+		snap := e.snapshot(time.Now())
+		e.mu.Unlock()
+		e.hub.Broadcast(ws.Event{Type: WSEventTimers, Data: snap})
+		return
 	}
 	var strips []StripEvent
 	if best != "" {

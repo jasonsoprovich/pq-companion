@@ -145,6 +145,15 @@ type ActiveTimer struct {
 	// them differently from an ordinary single-instance custom timer. Always
 	// false outside CategoryCustom. Internal-only; the frontend doesn't need it.
 	Stacked bool `json:"-"`
+	// Instances counts the same-named mobs one detrimental row stands for
+	// when a single cast landed on several of them (an AE mez on a pack of
+	// identical adds, with no spawn ids to tell them apart). Each "Your X
+	// spell has worn off." takes one away; the row goes when the last does.
+	// 0 or 1 means a single mob.
+	Instances int `json:"instances,omitempty"`
+	// landedAt is when the row's spell last landed, to tell another
+	// recipient of the same cast (seconds apart) from a later refresh.
+	landedAt time.Time
 	// clearOnContext is set by StartExternalWithPolicy: the timer is
 	// removed by ClearContextTimers on a zone/character/replay change.
 	clearOnContext bool

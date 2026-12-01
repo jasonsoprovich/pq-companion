@@ -181,7 +181,7 @@ function TimerRow({
           >
             {timer.spell_name}
             {target && (
-              <span style={{ color: 'rgba(255,255,255,0.7)', fontWeight: 400 }}>{` — ${maybeDead ? '? ' : ''}${target}`}</span>
+              <span style={{ color: 'rgba(255,255,255,0.7)', fontWeight: 400 }}>{` — ${maybeDead ? '? ' : ''}${target}${(timer.instances ?? 1) > 1 ? ` ×${timer.instances}` : ''}`}</span>
             )}
           </span>
         </div>

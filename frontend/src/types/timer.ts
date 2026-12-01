@@ -126,6 +126,11 @@ export interface ActiveTimer {
   maybe_dead?: boolean
   /** True for a Charm-effect (SPA 22) timer — the Pet overlay pins it. */
   is_charm?: boolean
+  /**
+   * Same-named mobs this row stands for when one cast (an AE mez) landed on
+   * several with no spawn ids to tell apart. Absent or 1 = a single mob.
+   */
+  instances?: number
 }
 
 export interface TimerState {
