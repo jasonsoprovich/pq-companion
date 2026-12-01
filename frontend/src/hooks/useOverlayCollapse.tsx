@@ -68,6 +68,14 @@ function useWindowOverlayCollapse(enabled: boolean): OverlayCollapseResult {
   }, [enabled, stored, request])
 
   const collapsed = stored && enabled
+
+  // Lets CSS hide the clipped body's scrollbars (see index.css).
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('overlay-collapsed', collapsed)
+    return () => root.classList.remove('overlay-collapsed')
+  }, [collapsed])
+
   const toggleCollapsed = useCallback(() => request(!collapsed), [collapsed, request])
 
   return { collapsed, toggleCollapsed, setCollapsed: request, headerRef, ready }

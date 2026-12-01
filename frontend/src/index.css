@@ -257,6 +257,13 @@ body {
   display: none !important;
 }
 
+/* A collapsed overlay window clips its body to the title bar rather than
+   unmounting it, so a scrolling body's scrollbar would be squeezed into a
+   stray thumb under the header. Nothing can be scrolled while collapsed. */
+.overlay-collapsed ::-webkit-scrollbar {
+  display: none;
+}
+
 /* A tab inside a stack window (StackWindowPage): the stack draws the title
    bar, background and border, so the page's own are dropped. */
 .overlay-stack-tab .overlay-header {
