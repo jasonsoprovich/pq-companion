@@ -228,12 +228,17 @@ export function blankRule(keep: boolean): ChatRule {
   }
 }
 
-export type ChatPreset = 'guild' | 'raid' | 'tells' | 'blank'
+export type ChatPreset = 'guild' | 'raid' | 'tells' | 'everything' | 'blank'
 
 export const CHAT_PRESETS: { id: ChatPreset; label: string; blurb: string }[] = [
   { id: 'guild', label: 'Guild chat', blurb: 'Guild and officer chat, your name highlighted.' },
   { id: 'raid', label: 'Raid callouts', blurb: 'Raid and group chat. Lines with your name are pinned for 2 minutes.' },
   { id: 'tells', label: 'Tells', blurb: 'Tells in and out, so none get lost in spam.' },
+  {
+    id: 'everything',
+    label: 'All chat in tabs',
+    blurb: 'Replaces the game’s chat window: a Social tab with every channel and system messages, a Guild tab, and a muted Combat tab.',
+  },
   { id: 'blank', label: 'Blank', blurb: 'Pick channels and rules yourself.' },
 ]
 
@@ -254,6 +259,32 @@ export function presetDef(preset: ChatPreset): ChatWindowDef {
       return { ...base, name: 'Raid', sources: { channels: ['raid', 'group'] }, keep: [mentionsMeRule()] }
     case 'tells':
       return { ...base, name: 'Tells', sources: { channels: ['tell'] }, appearance: { ...base.appearance, show_channel: false } }
+    case 'everything':
+      return {
+        ...base,
+        name: 'Chat',
+        sources: {
+          channels: ['tell', 'guild', 'group', 'raid', 'say', 'ooc', 'shout', 'auction'],
+          all_named: true,
+          other: true,
+        },
+        keep: [{ ...mentionsMeRule(), pin_minutes: 0 }],
+        appearance: {
+          ...base.appearance,
+          layout: 'tabs',
+          tabs: [
+            {
+              id: 'social',
+              name: 'Social',
+              sources: ['tell', 'guild', 'group', 'raid', 'say', 'ooc', 'shout', 'auction', 'other:system', 'other:loot'],
+            },
+            { id: 'guild', name: 'Guild', sources: ['guild'] },
+            { id: 'channels', name: 'Channels', sources: [NAMED_WILDCARD] },
+            { id: 'combat', name: 'Combat', sources: ['other:combat', 'other:spells', 'other:misc'], quiet: true },
+          ],
+        },
+        max_lines: 500,
+      }
     default:
       return { ...base, sources: { channels: ['guild', 'raid', 'group', 'tell'] } }
   }

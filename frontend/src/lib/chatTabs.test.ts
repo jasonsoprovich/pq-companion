@@ -295,3 +295,15 @@ describe('sourceOffered', () => {
     expect(sourceOffered(d, 'named:*')).toBe(false)
   })
 })
+
+describe('All chat in tabs preset', () => {
+  it('only uses sources the window takes, and offers tabs', () => {
+    const d = presetDef('everything')
+    for (const t of d.appearance.tabs ?? []) {
+      for (const s of t.sources) expect(sourceOffered(d, s)).toBe(true)
+    }
+    expect(tabsOffered(d)).toBe(true)
+    const tabs = baseTabs(d, [guild(), combat(), line('general')])
+    expect(tabs.map((t) => t.label)).toEqual(['Social', 'Guild', 'Channels', 'Combat'])
+  })
+})
