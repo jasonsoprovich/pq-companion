@@ -8,6 +8,7 @@ import type {
   ChatRule,
   ChatSimpleKind,
   ChatTestResult,
+  ChatLineKind,
   ChatVerdict,
   ChatWindowDef,
 } from '../../../types/chatWindow'
@@ -37,7 +38,11 @@ import {
   channelColor,
   channelLabel,
   isStandardChannel,
+  isOtherKey,
   mentionsMeRule,
+  OTHER_KINDS,
+  otherKey,
+  otherKindsOf,
 } from '../../../lib/chatWindow'
 import { DEFAULT_MAX_TELL_TABS, tabsOffered } from '../../../lib/chatTabs'
 
@@ -115,6 +120,18 @@ export function SourcesTab({
       sources: { ...src, channels: on ? [...src.channels, c] : src.channels.filter((x) => x !== c) },
     })
   const named = namedChannels.filter((c) => !isStandardChannel(c))
+  const kinds = otherKindsOf(draft)
+  const toggleKind = (k: ChatLineKind, on: boolean): void => {
+    const next = OTHER_KINDS.map((o) => o.kind).filter((x) => (x === k ? on : kinds.includes(x)))
+    if (next.length === 0) {
+      setDraft({ ...draft, sources: { ...src, other: false, other_kinds: undefined } })
+      return
+    }
+    setDraft({
+      ...draft,
+      sources: { ...src, other_kinds: next.length === OTHER_KINDS.length ? undefined : next },
+    })
+  }
   return (
     <div className="flex flex-col gap-4">
       <Box>
@@ -149,10 +166,23 @@ export function SourcesTab({
       <Box>
         <Check
           checked={!!src.other}
-          onChange={(v) => setDraft({ ...draft, sources: { ...src, other: v } })}
+          onChange={(v) => setDraft({ ...draft, sources: { ...src, other: v, other_kinds: undefined } })}
           label="Other log lines"
-          hint="Everything that isn’t chat: combat, spells, loot, system messages. Busy; pair it with keep or hide rules. Starts empty."
+          hint="Everything that isn’t chat, sorted into the kinds below. Combat and spells are busy; leave them off or give them their own tab. Starts empty."
         />
+        {src.other && (
+          <div className="grid grid-cols-3 gap-2 pl-5">
+            {OTHER_KINDS.map((o) => (
+              <Check
+                key={o.kind}
+                checked={kinds.includes(o.kind)}
+                onChange={(v) => toggleKind(o.kind, v)}
+                label={o.label}
+                hint={o.hint}
+              />
+            ))}
+          </div>
+        )}
       </Box>
       <Box>
         <Row label="Characters">
@@ -207,9 +237,14 @@ export function RulesTab({
   const patch = (i: number, p: Partial<ChatRule>): void => set(rules.map((r, j) => (j === i ? { ...r, ...p } : r)))
   const hasMentions = draft.keep.some((r) => r.text?.trim() === '{c}')
 
+  const ruleChannelLabel = (c: string): string =>
+    c === 'other' ? 'Other lines' : isOtherKey(c) ? `${channelLabel(c)} lines` : `${channelLabel(c)} message`
+  const otherOptions = otherKindsOf(draft).length
+    ? ['other', ...otherKindsOf(draft).map(otherKey)]
+    : []
   const channelOptions = [
     { value: '', label: 'Whole line' },
-    ...channels.map((c) => ({ value: c, label: `${channelLabel(c)} message` })),
+    ...[...channels, ...otherOptions].map((c) => ({ value: c, label: ruleChannelLabel(c) })),
   ]
 
   return (
@@ -261,8 +296,8 @@ export function RulesTab({
               <Select
                 value={r.channel ?? ''}
                 options={
-                  r.channel && !channels.includes(r.channel)
-                    ? [...channelOptions, { value: r.channel, label: `${channelLabel(r.channel)} message` }]
+                  r.channel && !channelOptions.some((o) => o.value === r.channel)
+                    ? [...channelOptions, { value: r.channel, label: ruleChannelLabel(r.channel) }]
                     : channelOptions
                 }
                 onChange={(v) => patch(i, { channel: v || undefined })}
@@ -356,6 +391,7 @@ export function AppearanceTab({
     ...CHAT_CHANNELS.map((c) => c.key),
     'named',
     'other',
+    ...OTHER_KINDS.map((o) => otherKey(o.kind)),
   ]
   const setColor = (key: string, color: string | null): void => {
     const next = { ...(a.channel_colors ?? {}) }
@@ -472,7 +508,7 @@ export function AppearanceTab({
                   style={{ width: 26, height: 20, background: 'transparent', border: 'none' }}
                 />
                 <span className="flex-1 text-xs" style={{ color: shown }}>
-                  {k === 'named' ? 'Named channels' : channelLabel(k)}
+                  {k === 'named' ? 'Named channels' : k === 'other' ? 'Other (all kinds)' : channelLabel(k)}
                 </span>
                 {own && (
                   <button onClick={() => setColor(k, null)} className="text-[10px] underline" style={{ color: 'var(--color-muted-foreground)' }}>

@@ -3,7 +3,7 @@
  * editor: channel labels and colors, presets for "+ New chat window", and
  * the window key.
  */
-import type { ChatLine, ChatRule, ChatWindow, ChatWindowDef } from '../types/chatWindow'
+import type { ChatLine, ChatLineKind, ChatRule, ChatWindow, ChatWindowDef } from '../types/chatWindow'
 
 export const CHAT_WINDOW_COLOR = '#34d399'
 
@@ -29,6 +29,77 @@ export function isStandardChannel(key: string): boolean {
   return STANDARD.has(key)
 }
 
+// The kinds other log lines are sorted into, in the editor's order.
+export const OTHER_KINDS: { kind: ChatLineKind; label: string; hint: string }[] = [
+  { kind: 'system', label: 'System', hint: 'Zoning, MOTDs, camping, experience' },
+  { kind: 'combat', label: 'Combat', hint: 'Hits, misses, deaths' },
+  { kind: 'spells', label: 'Spells', hint: 'Casts, landings, fades, heals' },
+  { kind: 'loot', label: 'Loot', hint: 'Looting and coin' },
+  { kind: 'misc', label: 'Misc', hint: 'Everything else' },
+]
+
+export const NAMED_WILDCARD = 'named:*'
+
+export function otherKey(kind: ChatLineKind): string {
+  return `other:${kind}`
+}
+
+// The kind in a category key ('other:combat' → 'combat'), null for plain
+// 'other' or a key that isn't a category.
+export function otherKeyKind(key: string): ChatLineKind | null {
+  if (!key.startsWith('other:')) return null
+  const k = key.slice('other:'.length)
+  return OTHER_KINDS.some((o) => o.kind === k) ? (k as ChatLineKind) : null
+}
+
+// 'other' or 'other:<kind>'.
+export function isOtherKey(key: string): boolean {
+  return key === 'other' || otherKeyKind(key) !== null
+}
+
+// The kinds of other line a window takes (none when it takes no other
+// lines; every kind when other_kinds is omitted).
+export function otherKindsOf(def: ChatWindowDef): ChatLineKind[] {
+  if (!def.sources.other) return []
+  const picked = def.sources.other_kinds
+  return picked?.length ? OTHER_KINDS.map((o) => o.kind).filter((k) => picked.includes(k)) : OTHER_KINDS.map((o) => o.kind)
+}
+
+// An other line's kind; misc when unset (stored before kinds existed).
+export function lineKind(l: ChatLine): ChatLineKind {
+  return l.kind ?? 'misc'
+}
+
+// The key a line's color comes from: its channel, or 'other:<kind>'.
+export function lineColorKey(l: ChatLine): string {
+  return l.channel === 'other' ? otherKey(lineKind(l)) : l.channel
+}
+
+// trimBuckets keeps the newest max chat lines and the newest max other
+// lines, in order (mirrors the backend, so a combat flood can't push chat
+// out of a window that takes both).
+export function trimBuckets(lines: ChatLine[], max: number): ChatLine[] {
+  if (max <= 0 || lines.length <= max) return lines
+  let chat = 0
+  let other = 0
+  for (const l of lines) {
+    if (l.channel === 'other') other++
+    else chat++
+  }
+  if (chat <= max && other <= max) return lines
+  let dropChat = chat - max
+  let dropOther = other - max
+  return lines.filter((l) => {
+    if (l.channel === 'other') {
+      if (dropOther > 0) { dropOther--; return false }
+    } else if (dropChat > 0) {
+      dropChat--
+      return false
+    }
+    return true
+  })
+}
+
 // Default text colors, close to EQ's own chat colors.
 export const DEFAULT_CHANNEL_COLORS: Record<string, string> = {
   tell: '#e879f9',
@@ -41,6 +112,8 @@ export const DEFAULT_CHANNEL_COLORS: Record<string, string> = {
   auction: '#86efac',
   named: '#67e8f9',
   other: '#a1a1aa',
+  // Like EQ's MOTD yellow. Other kinds default to the Other gray.
+  'other:system': '#facc15',
 }
 
 export function capitalize(s: string): string {
@@ -48,19 +121,30 @@ export function capitalize(s: string): string {
 }
 
 export function channelLabel(key: string): string {
-  return CHAT_CHANNELS.find((c) => c.key === key)?.label ?? (key === 'other' ? 'Other' : capitalize(key))
+  if (key === 'other') return 'Other'
+  if (key === NAMED_WILDCARD) return 'Any named channel'
+  const kind = otherKeyKind(key)
+  if (kind) return OTHER_KINDS.find((o) => o.kind === kind)!.label
+  return CHAT_CHANNELS.find((c) => c.key === key)?.label ?? capitalize(key)
 }
 
 export function channelTag(key: string): string {
-  return CHAT_CHANNELS.find((c) => c.key === key)?.tag ?? (key === 'other' ? '' : capitalize(key))
+  if (isOtherKey(key)) return ''
+  return CHAT_CHANNELS.find((c) => c.key === key)?.tag ?? capitalize(key)
 }
 
+// A channel's or category's color. A category ('other:<kind>') takes its
+// own color, then the window's Other color (so a color saved before kinds
+// existed still applies to every kind), then its default, then the Other
+// default. Named channels (and 'named:*') share the named color.
 export function channelColor(def: ChatWindowDef, key: string): string {
-  const own = def.appearance.channel_colors?.[key]
+  const colors = def.appearance.channel_colors
+  const own = colors?.[key]
   if (own) return own
-  if (key !== 'other' && !STANDARD.has(key)) {
-    return def.appearance.channel_colors?.named ?? DEFAULT_CHANNEL_COLORS.named
+  if (isOtherKey(key)) {
+    return colors?.other ?? DEFAULT_CHANNEL_COLORS[key] ?? DEFAULT_CHANNEL_COLORS.other
   }
+  if (!STANDARD.has(key)) return colors?.named ?? DEFAULT_CHANNEL_COLORS.named
   return DEFAULT_CHANNEL_COLORS[key] ?? DEFAULT_CHANNEL_COLORS.other
 }
 
@@ -99,13 +183,13 @@ export function lineColor(def: ChatWindowDef, l: ChatLine): string {
     const own = selfColor(def)
     if (own) return own
   }
-  return channelColor(def, l.channel)
+  return channelColor(def, lineColorKey(l))
 }
 
 // A line's channel tag color: the highlight, else always the channel color,
 // so your own lines still show which channel they went to.
 export function tagColor(def: ChatWindowDef, l: ChatLine): string {
-  return l.color || channelColor(def, l.channel)
+  return l.color || channelColor(def, lineColorKey(l))
 }
 
 export function formatTime(ts: number): string {
@@ -180,7 +264,11 @@ export function chatWindowBlurb(w: ChatWindow): string {
   const src = [
     ...w.def.sources.channels.map(channelLabel),
     ...(w.def.sources.all_named ? ['all named channels'] : []),
-    ...(w.def.sources.other ? ['other log lines'] : []),
+    ...(w.def.sources.other
+      ? [w.def.sources.other_kinds?.length
+          ? `other lines (${otherKindsOf(w.def).map((k) => channelLabel(otherKey(k)).toLowerCase()).join(', ')})`
+          : 'other log lines']
+      : []),
   ]
   const rules = w.def.keep.length + w.def.hide.length
   return `${src.join(', ') || 'No sources'}${rules ? ` · ${rules} ${rules === 1 ? 'rule' : 'rules'}` : ''}`

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWebSocket } from './useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 import { chatWindowAction, getChatWindows } from '../services/api'
+import { trimBuckets } from '../lib/chatWindow'
 import type {
   ChatLine,
   ChatLinesEvent,
@@ -49,7 +50,7 @@ function applyBatch(
   if (fresh.length && fresh[0].seq !== w.state.seq + 1) return null
   const max = w.def.max_lines > 0 ? w.def.max_lines : 300
   let lines = fresh.length ? [...w.state.lines, ...fresh] : w.state.lines
-  if (lines.length > max) lines = lines.slice(lines.length - max)
+  lines = trimBuckets(lines, max)
   return {
     w: {
       ...w,

@@ -7,6 +7,20 @@ export interface ChatSources {
   channels: string[]
   all_named?: boolean
   other?: boolean
+  // Kinds of other line to take; omitted = every kind.
+  other_kinds?: ChatLineKind[]
+}
+
+export type ChatLineKind = 'system' | 'combat' | 'spells' | 'loot' | 'misc'
+
+// A custom tab. Sources are channel keys, 'named:*' (any named channel),
+// 'other' (every other line) or 'other:<kind>'.
+export interface ChatTabDef {
+  id: string
+  name: string
+  sources: string[]
+  color?: string
+  quiet?: boolean
 }
 
 export interface ChatRule {
@@ -34,6 +48,10 @@ export interface ChatAppearance {
   layout?: ChatLayout
   tell_tabs?: boolean
   max_tell_tabs?: number
+  // Custom tabs in order; omitted = a tab per source.
+  tabs?: ChatTabDef[]
+  // Mutes the "More" tab custom tabs grow for lines in none of them.
+  more_quiet?: boolean
 }
 
 export type ChatLayout = 'combined' | 'tabs'
@@ -56,6 +74,8 @@ export interface ChatLine {
   ts: number
   character?: string
   channel: string
+  // An other line's kind; omitted on chat.
+  kind?: ChatLineKind
   direction?: string
   speaker?: string
   peer?: string
