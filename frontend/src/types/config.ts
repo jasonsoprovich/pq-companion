@@ -388,6 +388,9 @@ export interface Preferences {
   npc_overlay_consider_border_off?: boolean
   // Per-overlay locked behaviour, keyed by canonical overlay name. Missing
   // keys default to "interactive". See lib/overlays.ts.
+  // Raid Readiness overlay/panel content: '' = raid summary (default),
+  // 'encounter' = the encounter MIN-role check.
+  raid_readiness_mode?: '' | 'encounter'
   overlay_locked_modes?: Partial<Record<OverlayName, LockedMode>>
   // Per-overlay override of overlay_fade_enabled ('on' / 'off'). Missing keys
   // (or '') follow the global toggle. See lib/overlays.ts resolveFadeEnabled.

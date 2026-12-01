@@ -1,11 +1,16 @@
 /**
- * RaidReadinessWindowPage — transparent always-on-top overlay showing which
- * MIN-level raid roles are still short, for the encounter detected from the
- * live Zeal roster. Renders in a dedicated frameless Electron window.
+ * RaidReadinessWindowPage — transparent always-on-top overlay. By default it
+ * summarizes the live Zeal raid roster (member count, a count per class, the
+ * classes nobody covers); preferences.raid_readiness_mode = "encounter"
+ * shows which MIN-level raid roles are still short for the encounter picked
+ * on the Raid Composition page instead.
  */
-import React from 'react'
-import { ShieldAlert, ShieldCheck, Circle } from 'lucide-react'
+import React, { useMemo } from 'react'
+import { ShieldAlert, ShieldCheck, Circle, Users } from 'lucide-react'
 import { useRaidReadiness } from '../hooks/useRaidReadiness'
+import { useRaidReadinessMode } from '../hooks/useRaidReadinessMode'
+import { raidRosterStatus, raidSummaryLine, summarizeRaid } from '../lib/raidComposition'
+import RaidSummaryBody from '../components/overlays/RaidSummaryBody'
 import { useOverlayOpacity } from '../hooks/useOverlayOpacity'
 import { CollapseToggle, useOverlayCollapse } from '../hooks/useOverlayCollapse'
 import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
@@ -25,13 +30,21 @@ export default function RaidReadinessWindowPage(): React.ReactElement {
   const chrome = chromeFade || collapsed
   const onDragMouseDown = useWindowDrag()
   const { roster, report, encounters, selectedId } = useRaidReadiness()
+  const viewMode = useRaidReadinessMode()
+  const summary = viewMode === 'summary'
   const encounter = encounters.find((e) => e.id === selectedId)
   const gapRows = deriveGapRows(report, 'min')
-  const ok = report ? gapRows.length === 0 : null
+  const status = raidRosterStatus(roster)
+  const comp = useMemo(() => summarizeRaid(roster?.members ?? []), [roster])
+  // Summary: red only for a missing critical class while in a raid.
+  const ok = summary
+    ? (status === 'in-raid' ? comp.missingCritical.length === 0 : null)
+    : report ? gapRows.length === 0 : null
 
-  // "Missing: Enchanter, Shaman" or "Ready".
-  const collapsedSummary =
-    ok === null ? null : ok ? 'Ready' : `Missing: ${gapRows.map((r) => r.label).join(', ')}`
+  // "42 · Missing: Bard" / "Missing: Enchanter, Shaman" / "Ready".
+  const collapsedSummary = summary
+    ? raidSummaryLine(status, comp)
+    : ok === null ? null : ok ? 'Ready' : `Missing: ${gapRows.map((r) => r.label).join(', ')}`
 
   return (
     <div
@@ -73,13 +86,15 @@ export default function RaidReadinessWindowPage(): React.ReactElement {
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           {ok === false ? (
             <ShieldAlert size={11} style={{ color: '#ef4444' }} />
+          ) : summary ? (
+            <Users size={11} style={{ color: '#a855f7' }} />
           ) : (
             <ShieldCheck size={11} style={{ color: '#a855f7' }} />
           )}
           <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>
             Raid Readiness
           </span>
-          {encounter && (
+          {!summary && encounter && (
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginLeft: 2 }}>
               {encounter.name}
             </span>
@@ -107,9 +122,11 @@ export default function RaidReadinessWindowPage(): React.ReactElement {
         </div>
       </div>
 
-      {/* ── Gap list ─────────────────────────────────────────────────────── */}
+      {/* ── Summary, or the encounter gap list ───────────────────────────── */}
       <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
-        {!report ? (
+        {summary ? (
+          <RaidSummaryBody status={status} comp={comp} variant="window" />
+        ) : !report ? (
           <div
             style={{
               flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',

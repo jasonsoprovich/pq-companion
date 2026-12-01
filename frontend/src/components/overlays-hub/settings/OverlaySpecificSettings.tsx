@@ -26,6 +26,7 @@ import {
 } from './TimerSettings'
 import { DPSSettings, ThreatSettings } from './CombatSettings'
 import type { HubSelection } from '../selection'
+import { SettingsSection } from './SettingsSection'
 
 export interface OverlaySettingsProps {
   config: Config
@@ -253,6 +254,43 @@ function DiscordVoiceSettings({ config, setConfig }: OverlaySettingsProps): Reac
   return <DiscordVoiceOverlaySettings config={config} setConfig={setConfig} />
 }
 
+// What the Raid Readiness overlay and its dashboard panel show.
+function RaidReadinessSettings({ config, setConfig }: OverlaySettingsProps): React.ReactElement {
+  const mode = config.preferences.raid_readiness_mode === 'encounter' ? 'encounter' : ''
+  return (
+    <SettingsSection
+      title="Raid Readiness"
+      description="Raid summary shows how many are in the raid, a count per class and any class nobody covers (warrior, cleric, shaman and enchanter in red), from the live Zeal roster. Encounter check shows the MIN roles still short for the encounter picked on the Raid Composition page."
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-sm" style={{ color: 'var(--color-foreground)' }}>Show</p>
+        <select
+          value={mode}
+          onChange={(e) =>
+            setConfig({
+              ...config,
+              preferences: {
+                ...config.preferences,
+                raid_readiness_mode: e.target.value === 'encounter' ? 'encounter' : '',
+              },
+            })
+          }
+          className="rounded px-2 py-1 text-sm outline-none"
+          style={{
+            backgroundColor: 'var(--color-surface-2)',
+            border: '1px solid var(--color-border)',
+            color: 'var(--color-foreground)',
+            cursor: 'pointer',
+          }}
+        >
+          <option value="">Raid summary</option>
+          <option value="encounter">Encounter check</option>
+        </select>
+      </div>
+    </SettingsSection>
+  )
+}
+
 export const OVERLAY_SETTINGS: Partial<Record<DashboardPanelKey, React.ComponentType<OverlaySettingsProps>>> = {
   npc: NPCSettings,
   itemInfo: ItemInfoSettings,
@@ -267,4 +305,5 @@ export const OVERLAY_SETTINGS: Partial<Record<DashboardPanelKey, React.Component
   chMetronome: MetronomeSettings,
   dps: DPSSettings,
   threat: ThreatSettings,
+  raidReadiness: RaidReadinessSettings,
 }

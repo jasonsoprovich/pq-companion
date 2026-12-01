@@ -13,20 +13,7 @@ import RosterStatusBanner from '../components/raids/RosterStatusBanner'
 import RaidMembersView from '../components/raids/RaidMembersView'
 import RosterSnapshotHistory, { formatSnapshotTime } from '../components/raids/RosterSnapshotHistory'
 import type { RaidTaxonomy, RaidRosterHistoryEntry, ClassCode } from '../types/raid'
-
-// Canonical EQ class order (matches Zeal's 1-indexed class ids / the class
-// select on every character page) — used to order the class-count grid and
-// the missing-class warning consistently, instead of whatever order the
-// taxonomy's class_names object happens to iterate in.
-const CLASS_ORDER: ClassCode[] = [
-  'war', 'clr', 'pal', 'rng', 'sk', 'dru', 'mnk', 'brd', 'rog', 'shm', 'nec', 'wiz', 'mag', 'enc', 'bst',
-]
-
-// Roles a raid can't function without at all — flagged more prominently than
-// a merely-absent utility class. Kept small and deliberately conservative:
-// this tab is a general "who's here" dashboard, not an encounter-specific
-// MIN/REC check (that's what Raid Composition Check is for).
-const CRITICAL_CLASSES = new Set<ClassCode>(['war', 'clr', 'shm', 'enc'])
+import { CLASS_ORDER, CRITICAL_CLASSES, summarizeRaid } from '../lib/raidComposition'
 
 function classLabel(taxonomy: RaidTaxonomy | null, code: ClassCode): string {
   return taxonomy?.class_names?.[code] ?? code
@@ -143,27 +130,12 @@ export default function RaidSummaryPage(): React.ReactElement {
   // alert styling the live roster does.
   const inRaid = viewing ? members.length > 0 : liveInRaid
 
-  const { counts, unclassedCount, missing } = useMemo(() => {
-    const counts = new Map<ClassCode, number>()
-    let unclassedCount = 0
-    for (const m of members) {
-      const code = m.code as ClassCode | undefined
-      if (!code) {
-        unclassedCount++
-        continue
-      }
-      counts.set(code, (counts.get(code) ?? 0) + 1)
-    }
-    // Computed unconditionally (an empty raid is trivially "missing" every
-    // class) — the dashboard below always renders, so the grid's per-card
-    // dimming and the summary stat stay consistent whether or not there's a
-    // live raid right now. Only the alert banner's tone depends on inRaid.
-    const missing = CLASS_ORDER.filter((c) => (counts.get(c) ?? 0) === 0)
-    return { counts, unclassedCount, missing }
-  }, [members])
-
-  const missingCritical = missing.filter((c) => CRITICAL_CLASSES.has(c))
-  const missingOther = missing.filter((c) => !CRITICAL_CLASSES.has(c))
+  // An empty raid is trivially "missing" every class — the dashboard below
+  // always renders, so the grid's per-card dimming and the summary stat stay
+  // consistent whether or not there's a live raid right now. Only the alert
+  // banner's tone depends on inRaid.
+  const { counts, unclassedCount, missing, missingCritical, missingOther } =
+    useMemo(() => summarizeRaid(members), [members])
 
   return (
     <div className="flex flex-col gap-4 px-6 py-4 overflow-auto" style={{ height: '100%' }}>

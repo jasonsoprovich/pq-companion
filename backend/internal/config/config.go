@@ -839,6 +839,12 @@ type Preferences struct {
 	// so the zero value, and every existing config, has it on. Frontend-only.
 	NPCOverlayConsiderBorderOff bool `yaml:"npc_overlay_consider_border_off,omitempty" json:"npc_overlay_consider_border_off"`
 
+	// RaidReadinessMode picks what the Raid Readiness overlay and dashboard
+	// panel show: "" (default) = the raid composition summary (member count,
+	// per-class counts, missing classes); "encounter" = the MIN-role gap check
+	// for the encounter picked on the Raid Composition page. Frontend-only.
+	RaidReadinessMode string `yaml:"raid_readiness_mode,omitempty" json:"raid_readiness_mode,omitempty"`
+
 	// OverlayLockedModes maps each popout overlay (by its canonical name:
 	// "dps", "buffTimer", "detrimTimer", "npc", "rollTracker",
 	// "respawnTimer") to how it behaves while locked:
