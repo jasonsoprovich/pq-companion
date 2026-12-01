@@ -650,3 +650,37 @@ func TestCounterKillSource(t *testing.T) {
 		})
 	}
 }
+
+// Lines from a 2026-11-30 Mud Ring and Dust Ring clear: the wave announcements
+// pin the count (most kills were out of log range) and completion resets it.
+func TestEarthRingSyncAndCompletionReset(t *testing.T) {
+	e := NewEngine(nil, nil)
+	mud := installOne(t, e, "mudring")
+	walkers, waves := mud[0].Def.ID, mud[1].Def.ID
+	e.HandleLine(t0, "One mudwalker remains, dragging its dripping bulk through pools of churned muck and the splattered remains of its kin.")
+	if got := countOf(e, walkers).Count; got != 15 {
+		t.Fatalf("walkers after 90%% line = %d", got)
+	}
+	e.HandleLine(t0, "The last mudwalker bursts in a spray of wet clay. Within the temple, a great mound of sludge swells into the hulking Sludge Lurker. The mudwalkers surrounding it stir.")
+	if got := countOf(e, walkers); got.Count != 16 || got.ClockStartedAt != t0.Unix() {
+		t.Fatalf("after red wave start: %+v", got)
+	}
+	e.HandleLine(t0, "The final mudlet splatters across the ground. Pools of muck and grime flow together and bulge upward, restoring the Sludge Lurker's hulking shape.")
+	if got := countOf(e, waves).Count; got != 1 {
+		t.Fatalf("mudlet waves = %d", got)
+	}
+	e.HandleLine(t0, "The towering guardian ruptures in a thunderous splash, leaving only heaps of muck and motionless pools of grime. The trial of the Mud Ring is complete.")
+	if a, b := countOf(e, walkers), countOf(e, waves); a.Count != 0 || a.ClockStartedAt != 0 || b.Count != 0 {
+		t.Fatalf("after completion: %+v %+v", a, b)
+	}
+
+	tri := installOne(t, e, "dustring")[1].Def.ID
+	e.HandleLine(t0, "Two of the three earthen guardians break apart, their binding strength spent. One remains to uphold the temple's judgment.")
+	if got := countOf(e, tri).Count; got != 5 {
+		t.Fatalf("triumvirate = %d", got)
+	}
+	e.HandleLine(t0, "The allotted time has passed. The Rathe's summons is withdrawn, and the temple's guardians unravel into dust. The Dust Ring has reset; you may attempt it again in 15 minutes.")
+	if got := countOf(e, tri).Count; got != 0 {
+		t.Fatalf("triumvirate after failure = %d", got)
+	}
+}

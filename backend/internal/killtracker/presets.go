@@ -27,6 +27,9 @@ func Presets() []Preset {
 		coirnavPreset(),
 		fenninPreset(),
 		stoneRingPreset(),
+		mudRingPreset(),
+		vineRingPreset(),
+		dustRingPreset(),
 		stonruakPreset(),
 		drornokPreset(),
 		poTimePhase3Preset(),
@@ -56,6 +59,9 @@ var stalePresetPatterns = map[string]map[string]bool{
 		"A gigantic formation of rocks appears":                          true,
 		"As the last of the stone heaps collapses":                       true,
 		`(?i)(?:Peregrin Rockskull|an Encrusted Dirt Cloud) (?:has been slain by .+!|died\.)|slain (?:Peregrin Rockskull|an Encrusted Dirt Cloud)!`: true,
+		// Before the counters also reset when the ring is completed.
+		"The Stone Ring has reset; you may attempt it again": true,
+		"The Rock Monstrosity crashes apart, its weight shaking the temple|A gigantic formation of rocks appears|The Stone Ring has reset; you may attempt it again": true,
 	},
 }
 
@@ -91,6 +97,11 @@ func upgradePresetDef(def CounterDef) (CounterDef, bool) {
 		for i := range def.Syncs {
 			swap(&def.Syncs[i].Pattern, cur.Syncs[i].Pattern)
 		}
+	} else if presetSyncsUntouched(def.Syncs, cur.Syncs, stale) {
+		// The preset gained or dropped sync lines; take its list when every
+		// stored rule is still a stale or current preset rule (no user edit).
+		def.Syncs = append([]SyncRule(nil), cur.Syncs...)
+		changed = true
 	}
 	if def.Clock != nil && cur.Clock != nil {
 		clock := *def.Clock
@@ -109,6 +120,23 @@ func upgradePresetDef(def CounterDef) (CounterDef, bool) {
 		def.Clock = &clock
 	}
 	return def, changed
+}
+
+// presetSyncsUntouched reports whether every stored sync rule is one the
+// preset shipped: a stale pattern, or a current rule unchanged.
+func presetSyncsUntouched(have, want []SyncRule, stale map[string]bool) bool {
+	for _, h := range have {
+		known := stale[h.Pattern]
+		for _, w := range want {
+			if h == w {
+				known = true
+			}
+		}
+		if !known {
+			return false
+		}
+	}
+	return true
 }
 
 // slainPattern matches any of the log's death forms for one NPC display name
@@ -355,6 +383,7 @@ func stoneRingPreset() Preset {
 		heaps  = "The Rock Monstrosity crashes apart, its weight shaking the temple|A gigantic formation of rocks appears"
 		boss   = "The last stone heap shatters\\. The temple's remaining strength|As the last of the stone heaps collapses"
 		failed = "The Stone Ring has reset; you may attempt it again"
+		done   = "The trial of the Stone Ring is complete"
 		finale = `(?i)(?:Peregrin Rockskull|an Encrusted Dirt Cloud) (?:has been slain by .+!|died\.)|slain (?:Peregrin Rockskull|an Encrusted Dirt Cloud)!|the trial of the Stone Ring is complete`
 	)
 	heapMilestones := []Milestone{}
@@ -367,7 +396,7 @@ func stoneRingPreset() Preset {
 		Name: "Stone Ring",
 		Zone: "Plane of Earth",
 		Description: "Fortifications toward the Rock Monstrosity, stone heaps toward the ring " +
-			"boss, and the 98-minute ring clock. A failed ring resets both counters.",
+			"boss, and the 98-minute ring clock. Both counters reset when the ring is completed or fails.",
 		Counters: []CounterDef{
 			{
 				Name:    "Stone fortifications",
@@ -382,8 +411,10 @@ func stoneRingPreset() Preset {
 				WarnBefore: 3,
 				Syncs: []SyncRule{
 					{Pattern: crumbs, SetTo: 43},
+					{Pattern: "Your blows have split the stone fortifications", SetTo: 22},
+					{Pattern: "The last fortifications brace their fractured bodies", SetTo: 39},
 				},
-				ResetPattern: failed,
+				ResetPattern: failed + "|" + done,
 				Clock: &Clock{
 					Label:        "Ring time left",
 					DurationSecs: 5880,
@@ -405,7 +436,243 @@ func stoneRingPreset() Preset {
 					{Pattern: boss, SetTo: 24},
 				},
 				// The first heap wave's emote — heaps only ever start from 0.
-				ResetPattern: heaps + "|" + failed,
+				ResetPattern: heaps + "|" + failed + "|" + done,
+				AlertOverlay: true,
+			},
+		},
+	}
+}
+
+// The Earth rings' wave announcements (lua_modules/earth_ring_progress.lua)
+// fire at exactly ceil(50%) and ceil(90%) of a wave, and each phase ends on
+// its own zone emote, so those lines pin a counter's true count. Every ring
+// announces its failure ("The X Ring has reset") and its completion ("The
+// trial of the X Ring is complete"); both zero the counters for the next
+// attempt. A ring fails 98 minutes after its controller spawns.
+func earthRingEnd(ring string) string {
+	return "The " + ring + " Ring has reset; you may attempt it again|The trial of the " + ring + " Ring is complete"
+}
+
+const earthRingSecs = 5880
+
+// mudRingPreset models the Mud Ring in the Plane of Earth
+// (poeartha/encounters/MudRing.lua): 16 blue mudwalkers, each spawning a
+// red one; the 16th blue death raises the Sludge Lurker and starts the
+// clock. 16 red kills free the Lurker, which splits into 10 mudlets four
+// times (counted by wave); then 4 filth gorgers and the final guardian. Blue and red
+// mudwalkers share the name "An Earthen Mudwalker", so one counter runs to
+// 32.
+func mudRingPreset() Preset {
+	const (
+		group = "Mud Ring"
+		zone  = "Plane of Earth"
+		start = "The last mudwalker bursts in a spray of wet clay"
+	)
+	end := earthRingEnd("Mud")
+	return Preset{
+		Key:  "mudring",
+		Name: "Mud Ring",
+		Zone: "Plane of Earth",
+		Description: "Mudwalkers (16 blue, then 16 red), the Lurker's mudlet waves, the filth " +
+			"gorgers and the 98-minute ring clock. Resets when the ring is completed or fails.",
+		Counters: []CounterDef{
+			{
+				Name:    "Mudwalkers",
+				Group:   group,
+				Enabled: true,
+				Mobs:    []string{"An Earthen Mudwalker"},
+				Zone:    zone,
+				Goal:    32,
+				Milestones: []Milestone{
+					{At: 16, Label: "Sludge Lurker forms"},
+					{At: 32, Label: "Sludge Lurker breaks free"},
+				},
+				WarnBefore: 2,
+				Syncs: []SyncRule{
+					{Pattern: "Mudwalkers burst beneath your blows", SetTo: 8},
+					{Pattern: "One mudwalker remains, dragging its dripping bulk", SetTo: 15},
+					{Pattern: start, SetTo: 16},
+					{Pattern: "The muck and grime of the Sludge Lurker ripple and shudder", SetTo: 24},
+					{Pattern: "The last mudwalker lurches through the mire", SetTo: 31},
+					{Pattern: "The final mudwalker bursts in a spray of filth", SetTo: 32},
+				},
+				ResetPattern: end,
+				Clock: &Clock{
+					Label:        "Ring time left",
+					DurationSecs: earthRingSecs,
+					Marks:        []ClockMark{{Pattern: start, AtSecs: 0}},
+				},
+				AlertOverlay: true,
+			},
+			{
+				// Counted by wave, from the zone-wide emote that ends each one:
+				// single mudlet kills are mostly out of log range and the waves
+				// have no per-kill announcement to sync from.
+				Name:    "Mudlet waves",
+				Group:   group,
+				Enabled: true,
+				Pattern: "The final mudlet splatters across the ground",
+				Zone:    zone,
+				Goal:    4,
+				Milestones: []Milestone{
+					{At: 4, Label: "Lurker's last form"},
+				},
+				ResetPattern: end,
+				AlertOverlay: true,
+			},
+			{
+				Name:    "Filth gorgers",
+				Group:   group,
+				Enabled: true,
+				Mobs:    []string{"A Filth Gorger"},
+				Zone:    zone,
+				Goal:    4,
+				Milestones: []Milestone{
+					{At: 4, Label: "Final guardian rises"},
+				},
+				Syncs: []SyncRule{
+					{Pattern: "Ruptured gorgers spill foul slurry", SetTo: 2},
+					{Pattern: "The last filth gorger bursts", SetTo: 4},
+				},
+				ResetPattern: end,
+				AlertOverlay: true,
+			},
+		},
+	}
+}
+
+// vineRingPreset models the Vine Ring in the Plane of Earth
+// (poeartha/encounters/VineRing.lua): 30 tainted rock beasts (the 3rd kill
+// starts the ring and its clock), every 3rd kill knotting a bloodthirsty
+// vegerog into the temple; the 30th frees the 10 vegerogs, and the 10th
+// vegerog death raises Derugoak Bloodwalker (or a Bloodsoaked Vegerog).
+// The "three tainted rock beasts" line is a close-range message, printed
+// within 300 units of the temple, so it starts the clock only when heard.
+func vineRingPreset() Preset {
+	const (
+		group = "Vine Ring"
+		zone  = "Plane of Earth"
+	)
+	end := earthRingEnd("Vine")
+	beastMilestones := []Milestone{}
+	for at := 3; at < 30; at += 3 {
+		beastMilestones = append(beastMilestones, Milestone{At: at, Label: fmt.Sprintf("Vegerog %d/10 knots", at/3)})
+	}
+	beastMilestones = append(beastMilestones, Milestone{At: 30, Label: "Vegerogs attack"})
+	return Preset{
+		Key:  "vinering",
+		Name: "Vine Ring",
+		Zone: "Plane of Earth",
+		Description: "Tainted rock beasts toward the vegerogs, vegerogs toward Derugoak, and " +
+			"the 98-minute ring clock. Resets when the ring is completed or fails.",
+		Counters: []CounterDef{
+			{
+				Name:       "Tainted rock beasts",
+				Group:      group,
+				Enabled:    true,
+				Mobs:       []string{"A Tainted Rock Beast"},
+				Zone:       zone,
+				Goal:       30,
+				Milestones: beastMilestones,
+				Syncs: []SyncRule{
+					{Pattern: "Living vines snake through the shattered rock beasts", SetTo: 15},
+					{Pattern: "Only a few tainted rock beasts remain", SetTo: 27},
+					{Pattern: "The last tainted rock beast crashes down", SetTo: 30},
+				},
+				ResetPattern: end,
+				Clock: &Clock{
+					Label:        "Ring time left",
+					DurationSecs: earthRingSecs,
+					// Printed at every 3rd kill; only the first (the start) counts.
+					Marks: []ClockMark{{Pattern: "Living vines twist through the remains of three tainted rock beasts", AtSecs: 0, IfIdle: true}},
+				},
+				AlertOverlay: true,
+			},
+			{
+				Name:    "Bloodthirsty vegerogs",
+				Group:   group,
+				Enabled: true,
+				Mobs:    []string{"A Bloodthirsty Vegerog"},
+				Zone:    zone,
+				Goal:    10,
+				Milestones: []Milestone{
+					{At: 10, Label: "Derugoak Bloodwalker rises"},
+				},
+				WarnBefore: 2,
+				Syncs: []SyncRule{
+					{Pattern: "Severed vines writhe across the stones", SetTo: 5},
+					{Pattern: "The last bloodthirsty creature thrashes", SetTo: 9},
+					{Pattern: "The last bloodthirsty creature collapses", SetTo: 10},
+				},
+				ResetPattern: end,
+				AlertOverlay: true,
+			},
+		},
+	}
+}
+
+// dustRingPreset models the Dust Ring in the Plane of Earth
+// (poeartha/encounters/DustRing.lua): the dusty warder's death starts the
+// ring and its clock and raises 37 dust devotees; then the 3 Triumvirate of
+// Soil, then the final defender (the Perfected Warder of Earth, or a Dust
+// Follower), who summons 3 more Triumvirate of Soil that must die before
+// it does. Both Triumvirate waves share the name, so one counter runs to 6.
+func dustRingPreset() Preset {
+	const (
+		group = "Dust Ring"
+		zone  = "Plane of Earth"
+		start = "An ancient command rolls through the temple as the dusty warder bursts into grit"
+	)
+	end := earthRingEnd("Dust")
+	return Preset{
+		Key:  "dustring",
+		Name: "Dust Ring",
+		Zone: "Plane of Earth",
+		Description: "Dust devotees toward the Triumvirate, both Triumvirate waves, and the " +
+			"98-minute ring clock. Resets when the ring is completed or fails.",
+		Counters: []CounterDef{
+			{
+				Name:    "Dust devotees",
+				Group:   group,
+				Enabled: true,
+				Mobs:    []string{"A Dust Devotee"},
+				Zone:    zone,
+				Goal:    37,
+				Milestones: []Milestone{
+					{At: 37, Label: "Triumvirate of Soil advances"},
+				},
+				WarnBefore: 3,
+				Syncs: []SyncRule{
+					{Pattern: "The devotees' earthen forms break beneath your blows", SetTo: 19},
+					{Pattern: "Only a few dust devotees remain", SetTo: 34},
+					{Pattern: "The last dust devotee breaks apart", SetTo: 37},
+				},
+				ResetPattern: end,
+				Clock: &Clock{
+					Label:        "Ring time left",
+					DurationSecs: earthRingSecs,
+					Marks:        []ClockMark{{Pattern: start, AtSecs: 0, Reset: true}},
+				},
+				AlertOverlay: true,
+			},
+			{
+				Name:    "Triumvirate of Soil",
+				Group:   group,
+				Enabled: true,
+				Mobs:    []string{"Triumvirate of Soil"},
+				Zone:    zone,
+				Goal:    6,
+				Milestones: []Milestone{
+					{At: 3, Label: "Final defender takes form"},
+					{At: 6, Label: "Defender loses its strength"},
+				},
+				Syncs: []SyncRule{
+					{Pattern: "Two of the Triumvirate crumble beneath your assault", SetTo: 2},
+					{Pattern: "The last of the Triumvirate sinks into loose earth", SetTo: 3},
+					{Pattern: "Two of the three earthen guardians break apart", SetTo: 5},
+					{Pattern: "The last earthen guardian crumbles into loose earth", SetTo: 6},
+				},
+				ResetPattern: end + "|" + start,
 				AlertOverlay: true,
 			},
 		},
