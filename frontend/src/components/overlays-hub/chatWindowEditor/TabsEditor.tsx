@@ -39,6 +39,11 @@ import {
   tabSourceOptions,
 } from '../../../lib/chatTabs'
 
+// "Other" alone means every kind; say so next to the kinds.
+function sourceLabel(s: string): string {
+  return s === 'other' ? 'All other lines' : channelLabel(s)
+}
+
 function iconButton(active = false): React.CSSProperties {
   return {
     display: 'flex',
@@ -118,7 +123,7 @@ function TabRow({
         >
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           <span className="truncate">
-            {tab.sources.length ? tab.sources.map(channelLabel).join(', ') : 'Pick what it shows'}
+            {tab.sources.length ? tab.sources.map(sourceLabel).join(', ') : 'Pick what it shows'}
           </span>
         </button>
         {tab.color && (
@@ -149,7 +154,7 @@ function TabRow({
             {options.map((s) => (
               <label key={s} className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-foreground)' }}>
                 <input type="checkbox" checked={tab.sources.includes(s)} onChange={(e) => toggleSource(s, e.target.checked)} />
-                {channelLabel(s)}
+                {sourceLabel(s)}
               </label>
             ))}
           </div>
@@ -163,7 +168,7 @@ function TabRow({
                   style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-muted-foreground)' }}
                   title="The window no longer takes this (Sources tab). Click to remove it from the tab."
                 >
-                  {channelLabel(s)}
+                  {sourceLabel(s)}
                 </button>
               ))}
             </div>
