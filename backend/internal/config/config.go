@@ -54,6 +54,9 @@ type Config struct {
 	// verbatim. Unknown / unclassified combatants fall back to Unknown.
 	DPSClassColors DPSClassColors `yaml:"dps_class_colors" json:"dps_class_colors"`
 
+	// KillCounters holds the switches for built-in event kill counters.
+	KillCounters KillCounterSettings `yaml:"kill_counters,omitempty" json:"kill_counters"`
+
 	// OnboardingCompleted is true once the user has finished the first-launch
 	// setup wizard. When false (default), the wizard is shown on app launch.
 	OnboardingCompleted bool `yaml:"onboarding_completed" json:"onboarding_completed"`
@@ -459,6 +462,15 @@ type RollSavedProfile struct {
 type RollSavedTier struct {
 	Match int    `yaml:"match" json:"match"`
 	Label string `yaml:"label" json:"label"`
+}
+
+// KillCounterSettings switches built-in event kill counters. Stored as "off"
+// so the zero value (every existing config) tracks every event.
+type KillCounterSettings struct {
+	// AutoOff is the master switch: no built-in event counter runs.
+	AutoOff bool `yaml:"auto_off,omitempty" json:"auto_off"`
+	// DisabledPresets lists preset keys switched off.
+	DisabledPresets []string `yaml:"disabled_presets,omitempty" json:"disabled_presets"`
 }
 
 type Preferences struct {

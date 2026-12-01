@@ -25,6 +25,8 @@ type configHandler struct {
 	hub        *ws.Hub
 	backupMgr  *backup.Manager
 	actualPort int // port the server actually bound to (may differ from cfg.ServerAddr after fallback)
+	// onUpdate applies a saved config to engines that read it at runtime.
+	onUpdate func(config.Config)
 }
 
 // eqDiagnostics is the consolidated "why aren't logs working" picture, used by
@@ -157,6 +159,9 @@ func (h *configHandler) update(w http.ResponseWriter, r *http.Request) {
 	// Apply the verbose-logging preference live so toggling it in Settings takes
 	// effect without a backend restart.
 	applog.SetDebug(c.Preferences.DebugLogging)
+	if h.onUpdate != nil {
+		h.onUpdate(h.mgr.Get())
+	}
 	// Notify connected overlay windows so they can re-read settings
 	// (e.g. spell-timer display thresholds) without a page reload.
 	if h.hub != nil {

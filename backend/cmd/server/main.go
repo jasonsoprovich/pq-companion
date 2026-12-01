@@ -1913,6 +1913,11 @@ func main() {
 	}
 
 	killCounters := killtracker.NewEngine(killStore, hub)
+	killCounters.SetAutoSettings(killCounterAutoSettings(cfgMgr.Get()))
+	// Built-in event counters are armed automatically: one row per preset
+	// counter, created on first run and adopted from older installs.
+	_ = killCounters.ReconcilePresets()
+	go killCounters.Run(context.Background())
 	// Custom overlays: user-built widget windows driven by regex rules over
 	// log lines. Non-fatal — failing to open the store keeps them in memory.
 	var customOverlayStore *customoverlay.Store
@@ -2932,4 +2937,13 @@ func defaultChangelogPath() string {
 		}
 	}
 	return filepath.Join("..", "CHANGELOG.md")
+}
+
+// killCounterAutoSettings maps the config's built-in event switches onto the
+// kill counter engine.
+func killCounterAutoSettings(c config.Config) killtracker.AutoSettings {
+	return killtracker.AutoSettings{
+		Off:             c.KillCounters.AutoOff,
+		DisabledPresets: c.KillCounters.DisabledPresets,
+	}
 }

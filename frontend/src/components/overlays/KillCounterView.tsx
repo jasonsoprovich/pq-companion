@@ -1,8 +1,9 @@
 /**
  * KillCounterView — body of the Kill Counter overlay, shared by the dashboard
  * panel (KillCounterPanel) and the popout window (KillCounterWindowPage).
- * Shows every enabled counter, grouped, with a milestone-ticked progress bar,
- * the next milestone, and the event clock when one is running.
+ * Shows the counters under way right now (see visibleKillCounters), grouped,
+ * with a milestone-ticked progress bar, the next milestone, and the event
+ * clock when one is running.
  *
  * The `theme` prop picks the colour set: 'panel' uses the app's CSS tokens,
  * 'overlay' uses the translucent-white palette every popout overlay uses.
@@ -13,6 +14,19 @@ import { fmtClock, nextMilestone, useNowSecs } from '../../hooks/useKillCounters
 import type { KillCounter, KillCounterAction } from '../../types/kills'
 
 export type KillCounterTheme = 'panel' | 'overlay'
+
+/**
+ * The counters the overlay shows: every effectively-enabled counter in a
+ * group with at least one active counter (the backend decides "active": a
+ * built-in event under way in the current zone, or a hand-made counter
+ * that's on and in zone). So all three Mud Ring rows appear together once
+ * the ring starts. Ungrouped counters stand alone.
+ */
+export function visibleKillCounters(counters: KillCounter[]): KillCounter[] {
+  const key = (c: KillCounter) => c.def.group || `#${c.def.id}`
+  const live = new Set(counters.filter((c) => c.active).map(key))
+  return counters.filter((c) => c.effective_enabled && live.has(key(c)))
+}
 
 interface Palette {
   fg: string
@@ -47,6 +61,8 @@ interface KillCounterViewProps {
   // When set, +/−/reset buttons render on each counter.
   onAction?: (id: string, body: KillCounterAction) => void
   hideEmptyState?: boolean
+  // Current zone, for the idle note.
+  zone?: string
 }
 
 export default function KillCounterView({
@@ -55,9 +71,10 @@ export default function KillCounterView({
   skewSecs,
   onAction,
   hideEmptyState,
+  zone,
 }: KillCounterViewProps): React.ReactElement {
   const pal = PALETTES[theme]
-  const enabled = useMemo(() => counters.filter((c) => c.def.enabled), [counters])
+  const enabled = useMemo(() => visibleKillCounters(counters), [counters])
   const anyClock = enabled.some((c) => c.def.clock && c.clock_started_at > 0)
   const now = useNowSecs(anyClock, skewSecs)
 
@@ -74,7 +91,7 @@ export default function KillCounterView({
     if (hideEmptyState) return <div />
     return (
       <div style={{ padding: 12, fontSize: 12, color: pal.muted, textAlign: 'center' }}>
-        No kill counters enabled. Add one on the Kill Tracker page.
+        {zone ? `No events under way in ${zone}.` : 'No events under way.'}
       </div>
     )
   }

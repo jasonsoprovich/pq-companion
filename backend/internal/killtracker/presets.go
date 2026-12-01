@@ -76,8 +76,10 @@ func upgradePresetDef(def CounterDef) (CounterDef, bool) {
 	p, _ := presetByKey(def.Preset)
 	var cur *CounterDef
 	for i := range p.Counters {
-		if p.Counters[i].Name == def.Name {
-			cur = &p.Counters[i]
+		pc := &p.Counters[i]
+		if (def.PresetCounter != "" && pc.PresetCounter == def.PresetCounter) ||
+			(def.PresetCounter == "" && pc.Name == def.Name) {
+			cur = pc
 		}
 	}
 	if cur == nil {
@@ -202,9 +204,10 @@ func bertoxPreset() Preset {
 			"Resyncs from the zone-wide boss emotes.",
 		Counters: []CounterDef{
 			{
-				Name:    "Event trash",
-				Group:   group,
-				Enabled: true,
+				Name:          "Event trash",
+				PresetCounter: "trash",
+				Group:         group,
+				Enabled:       true,
 				Mobs: []string{
 					"Knight of Decay", "Priest of Decay", "Necromancer of Decay",
 					"Elite Knight of Decay", "Elite Priest of Decay", "Elite Necromancer of Decay",
@@ -228,12 +231,13 @@ func bertoxPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:    "Adan kings",
-				Group:   group,
-				Enabled: true,
-				Pattern: `^The corrupted king, .+, falls\.`,
-				Zone:    zone,
-				Goal:    12,
+				Name:          "Adan kings",
+				PresetCounter: "kings",
+				Group:         group,
+				Enabled:       true,
+				Pattern:       `^The corrupted king, .+, falls\.`,
+				Zone:          zone,
+				Goal:          12,
 				Milestones: []Milestone{
 					{At: 8, Label: "Final four Adan kings spawn"},
 					{At: 12, Label: "Bertoxxulous spawns"},
@@ -263,12 +267,13 @@ func coirnavPreset() Preset {
 			"15-minute event clock (resynced from each wave shout and time warning).",
 		Counters: []CounterDef{
 			{
-				Name:    "Fiends",
-				Group:   "Coirnav",
-				Enabled: true,
-				Mobs:    []string{"a triloun vaporfiend", "a hraquis icefiend", "a regrua waterfiend"},
-				Zone:    "Plane of Water",
-				Goal:    75,
+				Name:          "Fiends",
+				PresetCounter: "fiends",
+				Group:         "Coirnav",
+				Enabled:       true,
+				Mobs:          []string{"a triloun vaporfiend", "a hraquis icefiend", "a regrua waterfiend"},
+				Zone:          "Plane of Water",
+				Goal:          75,
 				Milestones: []Milestone{
 					{At: 75, Label: "Pwelon, Nrinda and Vamuil spawn"},
 				},
@@ -328,9 +333,10 @@ func fenninPreset() Preset {
 			"~4h52m event clock, resynced from the stage emotes and 45-minute warnings.",
 		Counters: []CounterDef{
 			{
-				Name:    "Doomfire army",
-				Group:   "Fennin Ro",
-				Enabled: true,
+				Name:          "Doomfire army",
+				PresetCounter: "army",
+				Group:         "Fennin Ro",
+				Enabled:       true,
 				Mobs: []string{
 					"a rage reaver of flame", "a chaos healer of flame", "a dark magus of flame",
 					"a doomfire darkfiend", "a doomfire chaosfiend", "a doomfire ragefiend",
@@ -399,12 +405,13 @@ func stoneRingPreset() Preset {
 			"boss, and the 98-minute ring clock. Both counters reset when the ring is completed or fails.",
 		Counters: []CounterDef{
 			{
-				Name:    "Stone fortifications",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"A Stone Fortification"},
-				Zone:    zone,
-				Goal:    43,
+				Name:          "Stone fortifications",
+				PresetCounter: "fortifications",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Stone Fortification"},
+				Zone:          zone,
+				Goal:          43,
 				Milestones: []Milestone{
 					{At: 43, Label: "Rock Monstrosity crumbles"},
 				},
@@ -425,13 +432,14 @@ func stoneRingPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:       "Stone heaps",
-				Group:      group,
-				Enabled:    true,
-				Mobs:       []string{"A Stone Heap"},
-				Zone:       zone,
-				Goal:       24,
-				Milestones: heapMilestones,
+				Name:          "Stone heaps",
+				PresetCounter: "heaps",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Stone Heap"},
+				Zone:          zone,
+				Goal:          24,
+				Milestones:    heapMilestones,
 				Syncs: []SyncRule{
 					{Pattern: boss, SetTo: 24},
 				},
@@ -477,12 +485,13 @@ func mudRingPreset() Preset {
 			"gorgers and the 98-minute ring clock. Resets when the ring is completed or fails.",
 		Counters: []CounterDef{
 			{
-				Name:    "Mudwalkers",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"An Earthen Mudwalker"},
-				Zone:    zone,
-				Goal:    32,
+				Name:          "Mudwalkers",
+				PresetCounter: "mudwalkers",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"An Earthen Mudwalker"},
+				Zone:          zone,
+				Goal:          32,
 				Milestones: []Milestone{
 					{At: 16, Label: "Sludge Lurker forms"},
 					{At: 32, Label: "Sludge Lurker breaks free"},
@@ -508,12 +517,13 @@ func mudRingPreset() Preset {
 				// Counted by wave, from the zone-wide emote that ends each one:
 				// single mudlet kills are mostly out of log range and the waves
 				// have no per-kill announcement to sync from.
-				Name:    "Mudlet waves",
-				Group:   group,
-				Enabled: true,
-				Pattern: "The final mudlet splatters across the ground",
-				Zone:    zone,
-				Goal:    4,
+				Name:          "Mudlet waves",
+				PresetCounter: "mudlets",
+				Group:         group,
+				Enabled:       true,
+				Pattern:       "The final mudlet splatters across the ground",
+				Zone:          zone,
+				Goal:          4,
 				Milestones: []Milestone{
 					{At: 4, Label: "Lurker's last form"},
 				},
@@ -521,12 +531,13 @@ func mudRingPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:    "Filth gorgers",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"A Filth Gorger"},
-				Zone:    zone,
-				Goal:    4,
+				Name:          "Filth gorgers",
+				PresetCounter: "gorgers",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Filth Gorger"},
+				Zone:          zone,
+				Goal:          4,
 				Milestones: []Milestone{
 					{At: 4, Label: "Final guardian rises"},
 				},
@@ -567,13 +578,14 @@ func vineRingPreset() Preset {
 			"the 98-minute ring clock. Resets when the ring is completed or fails.",
 		Counters: []CounterDef{
 			{
-				Name:       "Tainted rock beasts",
-				Group:      group,
-				Enabled:    true,
-				Mobs:       []string{"A Tainted Rock Beast"},
-				Zone:       zone,
-				Goal:       30,
-				Milestones: beastMilestones,
+				Name:          "Tainted rock beasts",
+				PresetCounter: "rockbeasts",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Tainted Rock Beast"},
+				Zone:          zone,
+				Goal:          30,
+				Milestones:    beastMilestones,
 				Syncs: []SyncRule{
 					{Pattern: "Living vines snake through the shattered rock beasts", SetTo: 15},
 					{Pattern: "Only a few tainted rock beasts remain", SetTo: 27},
@@ -589,12 +601,13 @@ func vineRingPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:    "Bloodthirsty vegerogs",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"A Bloodthirsty Vegerog"},
-				Zone:    zone,
-				Goal:    10,
+				Name:          "Bloodthirsty vegerogs",
+				PresetCounter: "vegerogs",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Bloodthirsty Vegerog"},
+				Zone:          zone,
+				Goal:          10,
 				Milestones: []Milestone{
 					{At: 10, Label: "Derugoak Bloodwalker rises"},
 				},
@@ -632,12 +645,13 @@ func dustRingPreset() Preset {
 			"98-minute ring clock. Resets when the ring is completed or fails.",
 		Counters: []CounterDef{
 			{
-				Name:    "Dust devotees",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"A Dust Devotee"},
-				Zone:    zone,
-				Goal:    37,
+				Name:          "Dust devotees",
+				PresetCounter: "devotees",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"A Dust Devotee"},
+				Zone:          zone,
+				Goal:          37,
 				Milestones: []Milestone{
 					{At: 37, Label: "Triumvirate of Soil advances"},
 				},
@@ -656,12 +670,13 @@ func dustRingPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:    "Triumvirate of Soil",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"Triumvirate of Soil"},
-				Zone:    zone,
-				Goal:    6,
+				Name:          "Triumvirate of Soil",
+				PresetCounter: "triumvirate",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"Triumvirate of Soil"},
+				Zone:          zone,
+				Goal:          6,
 				Milestones: []Milestone{
 					{At: 3, Label: "Final defender takes form"},
 					{At: 6, Label: "Defender loses its strength"},
@@ -694,12 +709,13 @@ func stonruakPreset() Preset {
 			"Elders and Chieftains, and those eight toward Ston`Ruak.",
 		Counters: []CounterDef{
 			{
-				Name:    "Koka`Vor guards",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"a Koka`Vor senvar", "a Koka`Vor krovian"},
-				Zone:    "Plane of Storms",
-				Goal:    38,
+				Name:          "Koka`Vor guards",
+				PresetCounter: "guards",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"a Koka`Vor senvar", "a Koka`Vor krovian"},
+				Zone:          "Plane of Storms",
+				Goal:          38,
 				Milestones: []Milestone{
 					{At: 38, Label: "Clear the remaining guards to bring the Elders"},
 				},
@@ -708,12 +724,13 @@ func stonruakPreset() Preset {
 				AlertOverlay: true,
 			},
 			{
-				Name:    "Elders and Chieftains",
-				Group:   group,
-				Enabled: true,
-				Mobs:    []string{"a Koka`Vor Elder", "a Koka`Vor Chieftain"},
-				Zone:    "Plane of Storms",
-				Goal:    8,
+				Name:          "Elders and Chieftains",
+				PresetCounter: "elders",
+				Group:         group,
+				Enabled:       true,
+				Mobs:          []string{"a Koka`Vor Elder", "a Koka`Vor Chieftain"},
+				Zone:          "Plane of Storms",
+				Goal:          8,
 				Milestones: []Milestone{
 					{At: 8, Label: "Ston`Ruak spawns"},
 				},
@@ -736,9 +753,10 @@ func drornokPreset() Preset {
 		Description: "The 32 cave kills that, once the cave is fully clear, spawn Drornok.",
 		Counters: []CounterDef{
 			{
-				Name:    "Cave guards",
-				Group:   "Drornok",
-				Enabled: true,
+				Name:          "Cave guards",
+				PresetCounter: "guards",
+				Group:         "Drornok",
+				Enabled:       true,
 				Mobs: []string{
 					"a typhoon amphan", "a tempest toad", "a hurricane loktole", "a vacillating loktole",
 				},
@@ -786,9 +804,10 @@ func poTimePhase3Preset() Preset {
 			"Guardian, with the named of each wave called out.",
 		Counters: []CounterDef{
 			{
-				Name:    "Phase 3 waves",
-				Group:   "Plane of Time",
-				Enabled: true,
+				Name:          "Phase 3 waves",
+				PresetCounter: "waves",
+				Group:         "Plane of Time",
+				Enabled:       true,
 				Mobs: []string{
 					// Wave named (normal and Shadow forms).
 					"A Ferocious Warboar", "Deathbringer Blackheart", "Xeroan Xi`Geruonask", "Kraksmaal Fir`Dethsin",

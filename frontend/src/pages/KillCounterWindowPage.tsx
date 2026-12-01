@@ -1,12 +1,14 @@
 /**
- * KillCounterWindowPage — transparent always-on-top overlay showing the
- * enabled kill counters (e.g. the Bertoxxulous event preset). Renders in a
+ * KillCounterWindowPage — transparent always-on-top overlay showing the kill
+ * counters under way: built-in events (e.g. the Mud Ring) appear when they
+ * start in your zone and clear when they end or go quiet. Renders in a
  * dedicated frameless Electron window. The +/− buttons only render while the
  * rows are interactive, so a locked overlay stays a clean HUD in game.
  */
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Crosshair } from 'lucide-react'
-import KillCounterView from '../components/overlays/KillCounterView'
+import KillCounterView, { visibleKillCounters } from '../components/overlays/KillCounterView'
+import { useIdleCollapse } from '../hooks/useIdleCollapse'
 import { useKillCounters } from '../hooks/useKillCounters'
 import { useOverlayOpacity } from '../hooks/useOverlayOpacity'
 import { CollapseToggle, useOverlayCollapse } from '../hooks/useOverlayCollapse'
@@ -22,17 +24,28 @@ export default function KillCounterWindowPage(): React.ReactElement {
   const chromeFade = useOverlayChromeFade('killCounter', mode === 'display-only')
   // Collapse to title bar. A collapsed window is only its title bar, so keep
   // that visible through the inactive fade.
-  const { collapsed, toggleCollapsed, headerRef } = useOverlayCollapse(mode !== 'display-only')
+  const { collapsed, toggleCollapsed, setCollapsed, headerRef, ready: collapseReady } =
+    useOverlayCollapse(mode !== 'display-only')
   const chrome = chromeFade || collapsed
   const onDragMouseDown = useWindowDrag()
   const k = useKillCounters()
 
-  // "Bertox 42/60" for the first enabled counter.
+  const visible = useMemo(() => visibleKillCounters(k.counters), [k.counters])
+  // "Mudwalkers 12/32" for the first active counter.
   const collapsedSummary = (() => {
-    const c = k.counters.find((x) => x.def.enabled)
+    const c = visible.find((x) => x.active) ?? visible[0]
     if (!c) return null
     return c.def.goal ? `${c.def.name} ${c.count}/${c.def.goal}` : `${c.def.name} ${c.count}`
   })()
+
+  useIdleCollapse({
+    key: 'killCounter',
+    active: visible.length > 0,
+    collapsed,
+    ready: collapseReady,
+    setCollapsed,
+    allowed: mode !== 'display-only',
+  })
 
   const headerBtn: React.CSSProperties = {
     display: 'flex',
@@ -106,6 +119,7 @@ export default function KillCounterWindowPage(): React.ReactElement {
         skewSecs={k.skewSecs}
         onAction={rowsInteractive && !locked ? k.act : undefined}
         hideEmptyState={!chrome}
+        zone={k.zone}
       />
     </div>
   )

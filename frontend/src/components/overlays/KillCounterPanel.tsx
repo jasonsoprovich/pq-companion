@@ -57,7 +57,7 @@ export default function KillCounterPanel({
       snapGridSize={snapGridSize}
       onLayoutChange={onLayoutChange}
     >
-      <KillCounterView theme="panel" counters={k.counters} skewSecs={k.skewSecs} onAction={k.act} />
+      <KillCounterView theme="panel" counters={k.counters} skewSecs={k.skewSecs} onAction={k.act} zone={k.zone} />
     </OverlayWindow>
   )
 }

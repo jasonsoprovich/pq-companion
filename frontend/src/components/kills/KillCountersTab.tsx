@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle, ArrowDown, ArrowUp, ExternalLink, Minus, Pencil, Play, Plus,
-  RotateCcw, Square, Trash2, Timer, PackagePlus, Info,
+  AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ExternalLink,
+  Minus, Pencil, Play, Plus, RotateCcw, Square, Trash2, Timer, Sparkles, Info,
 } from 'lucide-react'
 import {
-  createKillCounter, deleteKillCounter, getKillCounterPresets,
-  installKillCounterPreset, updateKillCounter,
+  createKillCounter, deleteKillCounter, enableKillCounterPresetRows,
+  getKillCounterPresets, setKillCounterAuto, updateKillCounter,
 } from '../../services/api'
 import { fmtClock, nextMilestone, useKillCounters, useNowSecs } from '../../hooks/useKillCounters'
 import type { KillCounter, KillCounterDef, KillCounterPreset } from '../../types/kills'
@@ -39,12 +39,39 @@ export default function KillCountersTab(): React.ReactElement {
   const anyClock = k.counters.some((c) => c.def.clock && c.clock_started_at > 0)
   const now = useNowSecs(anyClock, k.skewSecs)
 
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+
   const loadPresets = useCallback(() => {
     getKillCounterPresets().then((r) => setPresets(r.presets ?? [])).catch(() => { /* best effort */ })
   }, [])
-  // Re-check "installed" whenever the counter set changes (a preset counter
-  // may have been deleted).
-  useEffect(() => { loadPresets() }, [loadPresets, k.counters.length])
+  useEffect(() => { loadPresets() }, [loadPresets])
+
+  // Built-in rows by preset; hand-made counters listed on their own.
+  const builtIn = useMemo(() => {
+    const m = new Map<string, KillCounter[]>()
+    for (const c of k.counters) {
+      if (!c.def.auto || !c.def.preset) continue
+      m.set(c.def.preset, [...(m.get(c.def.preset) ?? []), c])
+    }
+    return m
+  }, [k.counters])
+  const handMade = useMemo(() => k.counters.filter((c) => !c.def.auto), [k.counters])
+
+  function setSwitches(off: boolean, disabled: string[]) {
+    run(() => setKillCounterAuto(off, disabled))
+  }
+  function togglePreset(key: string, on: boolean) {
+    const rest = k.disabledPresets.filter((x) => x !== key)
+    setSwitches(k.autoOff, on ? rest : [...rest, key])
+  }
+  function toggleExpanded(key: string) {
+    setExpanded((s) => {
+      const n = new Set(s)
+      if (n.has(key)) n.delete(key)
+      else n.add(key)
+      return n
+    })
+  }
 
   async function run(fn: () => Promise<unknown>) {
     try {
@@ -75,8 +102,11 @@ export default function KillCountersTab(): React.ReactElement {
         style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-muted-foreground)' }}>
         <Info size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--color-primary)' }} />
         <span>
-          Counters count kills of the mobs you list (or every log line matching a pattern) and call out
-          milestones on the Trigger Alerts overlay.{' '}
+          Built-in events (raid waves like the Plane of Earth rings) are tracked automatically: they show
+          on the <span className="font-medium">Kill Counters</span> overlay once they start in your zone
+          and clear when they finish or go quiet for 30 minutes. Your own counters count kills of the
+          mobs you list (or every log line matching a pattern). Milestones are called out on the Trigger
+          Alerts overlay.{' '}
           {k.killSource === 'zeal' ? (
             <>
               Zeal death events are active, so every kill in the zone counts, not just the ones your log
@@ -89,8 +119,7 @@ export default function KillCountersTab(): React.ReactElement {
             </>
           )}{' '}
           <span className="font-medium">Resync lines</span> also correct the count when the server
-          announces a known number, like a boss-spawn emote. Show them in game with the
-          <span className="font-medium"> Kill Counters</span> overlay.
+          announces a known number, like a boss-spawn emote.
         </span>
       </div>
 
@@ -114,47 +143,91 @@ export default function KillCountersTab(): React.ReactElement {
         )}
       </div>
 
-      {presets.some((p) => !p.installed) && (
-        <div className="rounded" style={{ border: '1px dashed var(--color-border)' }}>
-          <p className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide"
-            style={{ color: 'var(--color-muted)' }}>
-            <PackagePlus size={12} style={{ color: 'var(--color-primary)' }} /> Event presets
+      <section className="rounded" style={{ border: '1px solid var(--color-border)' }}>
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Sparkles size={13} style={{ color: 'var(--color-primary)' }} />
+          <p className="flex-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--color-muted)' }}>
+            Built-in events
           </p>
-          {presets.filter((p) => !p.installed).map((p) => (
-            <div key={p.key} className="flex items-center gap-3 px-3 py-1.5 border-t"
-              style={{ borderColor: 'var(--color-border)' }}>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs" style={{ color: 'var(--color-foreground)' }}>
-                  <span className="font-semibold">{p.name}</span>
-                  <span className="ml-2 text-[11px]" style={{ color: 'var(--color-muted)' }}>{p.zone}</span>
-                </p>
-                <p className="text-[11px] truncate" title={p.description} style={{ color: 'var(--color-muted-foreground)' }}>
-                  {p.description}
-                </p>
-              </div>
-              <button onClick={() => run(() => installKillCounterPreset(p.key))}
-                className="text-xs px-2 py-1 rounded shrink-0" style={ghostBtn}>
-                Add
-              </button>
-            </div>
-          ))}
+          <label className="flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: 'var(--color-foreground)' }}>
+            <input type="checkbox" checked={!k.autoOff}
+              onChange={(e) => setSwitches(!e.target.checked, k.disabledPresets)} />
+            Track built-in events automatically
+          </label>
         </div>
-      )}
-
-      {k.loaded && k.counters.length === 0 && (
-        <p className="text-xs py-6 text-center" style={{ color: 'var(--color-muted)' }}>
-          No counters yet. Add a preset above or create your own.
-        </p>
-      )}
+        {presets.map((p) => {
+          const rows = builtIn.get(p.key) ?? []
+          const on = !k.disabledPresets.includes(p.key)
+          const offRows = rows.filter((c) => !c.def.enabled).length
+          const live = rows.some((c) => c.active)
+          const open = expanded.has(p.key)
+          return (
+            <div key={p.key} className="border-t" style={{ borderColor: 'var(--color-border)', opacity: k.autoOff ? 0.55 : 1 }}>
+              <div className="flex items-center gap-2 px-3 py-1.5">
+                <input type="checkbox" checked={on} disabled={k.autoOff}
+                  title={on ? 'Tracking: click to turn this event off' : 'Off: click to track this event'}
+                  onChange={(e) => togglePreset(p.key, e.target.checked)} />
+                <button className="flex-1 min-w-0 flex items-center gap-1.5 text-left" onClick={() => toggleExpanded(p.key)}>
+                  {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  <span className="min-w-0">
+                    <span className="text-xs font-semibold" style={{ color: 'var(--color-foreground)' }}>{p.name}</span>
+                    <span className="ml-2 text-[11px]" style={{ color: 'var(--color-muted)' }}>{p.zone}</span>
+                    {live && (
+                      <span className="ml-2 text-[10px] font-semibold px-1.5 rounded"
+                        style={{ color: '#22c55e', backgroundColor: 'rgba(34,197,94,0.15)' }}>
+                        Under way
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {on && offRows > 0 && (
+                  <>
+                    <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                      Partly on ({rows.length - offRows} of {rows.length})
+                    </span>
+                    <button onClick={() => run(() => enableKillCounterPresetRows(p.key))}
+                      className="text-[11px] px-2 py-0.5 rounded shrink-0" style={ghostBtn}>
+                      Enable all rows
+                    </button>
+                  </>
+                )}
+              </div>
+              {open && (
+                <div className="px-3 pb-2 space-y-2">
+                  <p className="text-[11px]" style={{ color: 'var(--color-muted-foreground)' }}>{p.description}</p>
+                  {rows.map((c) => (
+                    <CounterCard
+                      key={c.def.id}
+                      counter={c}
+                      now={now}
+                      onAct={(body) => k.act(c.def.id, body)}
+                      onEdit={() => setEditing(c.def)}
+                      onReset={() => setConfirming({ kind: 'reset', counter: c })}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </section>
 
       <div className="space-y-2">
-        {k.counters.map((c, i) => (
+        <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--color-muted)' }}>
+          Your counters
+        </p>
+        {k.loaded && handMade.length === 0 && (
+          <p className="text-xs py-3 text-center" style={{ color: 'var(--color-muted)' }}>
+            No counters of your own yet. Use New counter to track anything else.
+          </p>
+        )}
+        {handMade.map((c, i) => (
           <CounterCard
             key={c.def.id}
             counter={c}
             now={now}
             first={i === 0}
-            last={i === k.counters.length - 1}
+            last={i === handMade.length - 1}
             onAct={(body) => k.act(c.def.id, body)}
             onEdit={() => setEditing(c.def)}
             onReset={() => setConfirming({ kind: 'reset', counter: c })}
@@ -197,12 +270,13 @@ function CounterCard({
 }: {
   counter: KillCounter
   now: number
-  first: boolean
-  last: boolean
+  // Built-in rows can't be moved or deleted (omit these).
+  first?: boolean
+  last?: boolean
   onAct: (body: Parameters<ReturnType<typeof useKillCounters>['act']>[1]) => void
   onEdit: () => void
   onReset: () => void
-  onDelete: () => void
+  onDelete?: () => void
 }): React.ReactElement {
   const [setValue, setSetValue] = useState('')
   const next = nextMilestone(c)
@@ -224,7 +298,7 @@ function CounterCard({
 
   return (
     <div className="rounded p-3 space-y-2"
-      style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)', opacity: c.def.enabled ? 1 : 0.6 }}>
+      style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)', opacity: c.effective_enabled ? 1 : 0.6 }}>
       <div className="flex items-center gap-2">
         <input type="checkbox" checked={c.def.enabled} title={c.def.enabled ? 'Counting — click to pause' : 'Paused — click to count'}
           onChange={(e) => onAct({ action: 'enable', enabled: e.target.checked })} />
@@ -287,10 +361,16 @@ function CounterCard({
           )
         )}
         <div className="ml-auto flex items-center gap-1.5">
-          <button style={{ ...iconBtn, opacity: first ? 0.4 : 1 }} disabled={first} title="Move up" onClick={() => onAct({ action: 'move', value: -1 })}><ArrowUp size={12} /></button>
-          <button style={{ ...iconBtn, opacity: last ? 0.4 : 1 }} disabled={last} title="Move down" onClick={() => onAct({ action: 'move', value: 1 })}><ArrowDown size={12} /></button>
+          {onDelete && (
+            <>
+              <button style={{ ...iconBtn, opacity: first ? 0.4 : 1 }} disabled={first} title="Move up" onClick={() => onAct({ action: 'move', value: -1 })}><ArrowUp size={12} /></button>
+              <button style={{ ...iconBtn, opacity: last ? 0.4 : 1 }} disabled={last} title="Move down" onClick={() => onAct({ action: 'move', value: 1 })}><ArrowDown size={12} /></button>
+            </>
+          )}
           <button style={iconBtn} title="Edit" onClick={onEdit}><Pencil size={12} /></button>
-          <button style={{ ...iconBtn, color: 'var(--color-danger)' }} title="Delete" onClick={onDelete}><Trash2 size={12} /></button>
+          {onDelete && (
+            <button style={{ ...iconBtn, color: 'var(--color-danger)' }} title="Delete" onClick={onDelete}><Trash2 size={12} /></button>
+          )}
         </div>
       </div>
     </div>

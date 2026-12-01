@@ -23,6 +23,7 @@ export const IDLE_COLLAPSE_OVERLAYS: readonly string[] = [
   'chMetronome',
   'rollTracker',
   'deathRecap',
+  'killCounter',
 ]
 
 export const DEFAULT_IDLE_SECS = 10

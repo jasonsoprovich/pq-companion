@@ -65,7 +65,15 @@ type CounterDef struct {
 	Name    string `json:"name"`
 	Group   string `json:"group,omitempty"`  // display grouping on the overlay
 	Preset  string `json:"preset,omitempty"` // built-in preset key, if installed from one
-	Enabled bool   `json:"enabled"`
+	// PresetCounter is the immutable identity of a built-in row within its
+	// preset (e.g. "mudwalkers"). Set by the preset and kept through edits,
+	// so a renamed row is still the same built-in counter.
+	PresetCounter string `json:"preset_counter,omitempty"`
+	// Auto marks a built-in event counter the engine keeps (ReconcilePresets).
+	Auto bool `json:"auto,omitempty"`
+	// Enabled is the user's own on/off for this row. For a built-in counter
+	// the master and preset switches also gate it (Counter.EffectiveEnabled).
+	Enabled bool `json:"enabled"`
 
 	// What counts: kills of any of Mobs (case-insensitive exact display
 	// name), and/or every log line matching Pattern (e.g. an XP message).
@@ -101,6 +109,13 @@ type Counter struct {
 	// zone counter was made in. Entering a different copy of that zone
 	// starts the count over. Empty until the copy is known.
 	ZoneCopy string `json:"zone_copy,omitempty"`
+
+	// Computed in State, never stored:
+	// EffectiveEnabled — Enabled, and for a built-in counter the master and
+	// preset switches are on too.
+	EffectiveEnabled bool `json:"effective_enabled"`
+	// Active — the counter belongs on the overlay now (see activeLocked).
+	Active bool `json:"active"`
 }
 
 // Kill sources reported in CountersState.KillSource.
@@ -117,6 +132,11 @@ type CountersState struct {
 	// once a Zeal death event has arrived on the current pipe connection,
 	// KillSourceLog otherwise.
 	KillSource string `json:"kill_source"`
+	// Zone is the current zone (long name), "" when unknown.
+	Zone string `json:"zone"`
+	// AutoOff / DisabledPresets echo the built-in event switches.
+	AutoOff         bool     `json:"auto_off"`
+	DisabledPresets []string `json:"disabled_presets"`
 }
 
 // Broadcaster is the WS hub surface the engine needs.
@@ -175,6 +195,12 @@ type Engine struct {
 	// that first lights up the pipe isn't counted twice.
 	recentLogKills []recentKill
 	now            func() time.Time // time.Now; overridden in tests
+
+	// Built-in event switches (SetAutoSettings) and the active set last
+	// broadcast (tick).
+	autoOff         bool
+	disabledPresets map[string]bool
+	lastActivity    string
 }
 
 // recentKill is one log-counted kill, by lowercase mob name and the wall
@@ -322,8 +348,13 @@ func compile(def CounterDef) (*compiled, error) {
 // previous character's zone would otherwise gate zone counters. "" = unknown.
 func (e *Engine) SetZone(zone string) {
 	e.mu.Lock()
+	changed := e.zone != zone
 	e.zone = zone
 	e.mu.Unlock()
+	// Zone counters appear and disappear with the zone.
+	if changed {
+		e.broadcast()
+	}
 }
 
 // Handle consumes parsed events: zone changes and kills.
@@ -459,7 +490,7 @@ func (e *Engine) HandleLine(ts time.Time, msg string) {
 	var alerts []alert
 	changed := false
 	for _, c := range e.counters {
-		if !c.Def.Enabled {
+		if !e.effectiveLocked(c) {
 			continue
 		}
 		comp := e.comp[c.Def.ID]
@@ -532,7 +563,7 @@ func (e *Engine) apply(ts time.Time, step func(*Counter, *compiled) (int, bool))
 	changed := false
 	for _, c := range e.counters {
 		comp := e.comp[c.Def.ID]
-		if !c.Def.Enabled || comp == nil || !e.zoneOKLocked(c) {
+		if !e.effectiveLocked(c) || comp == nil || !e.zoneOKLocked(c) {
 			continue
 		}
 		next, ok := step(c, comp)
@@ -675,14 +706,30 @@ func (e *Engine) broadcast() {
 func (e *Engine) State() CountersState {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := CountersState{Counters: make([]Counter, 0, len(e.counters)), Now: time.Now().Unix(), KillSource: KillSourceLog}
+	now := e.now()
+	out := CountersState{
+		Counters:        make([]Counter, 0, len(e.counters)),
+		Now:             now.Unix(),
+		KillSource:      KillSourceLog,
+		Zone:            e.zone,
+		AutoOff:         e.autoOff,
+		DisabledPresets: []string{},
+	}
 	if e.pipeDeaths {
 		out.KillSource = KillSourceZeal
 	}
+	for k := range e.disabledPresets {
+		out.DisabledPresets = append(out.DisabledPresets, k)
+	}
+	sort.Strings(out.DisabledPresets)
 	for _, c := range e.counters {
 		cp := *c
+		cp.EffectiveEnabled = e.effectiveLocked(c)
+		cp.Active = e.activeLocked(c, now)
 		out.Counters = append(out.Counters, cp)
 	}
+	// What was last sent out, so tick only broadcasts on a change.
+	e.lastActivity = e.activitySigLocked(now)
 	return out
 }
 
@@ -723,9 +770,11 @@ func (e *Engine) Update(def CounterDef) (Counter, error) {
 		e.mu.Unlock()
 		return Counter{}, ErrNotFound
 	}
-	if def.Preset == "" {
+	// A built-in row's identity can't be edited away.
+	if def.Preset == "" || c.Def.Auto {
 		def.Preset = c.Def.Preset
 	}
+	def.PresetCounter, def.Auto = c.Def.PresetCounter, c.Def.Auto
 	if !strings.EqualFold(def.Zone, c.Def.Zone) {
 		c.ZoneCopy = e.copyForLocked(def.Zone)
 	}
@@ -755,6 +804,10 @@ func (e *Engine) Delete(id string) error {
 	if idx < 0 {
 		e.mu.Unlock()
 		return ErrNotFound
+	}
+	if e.counters[idx].Def.Auto {
+		e.mu.Unlock()
+		return ErrBuiltIn
 	}
 	e.counters = append(e.counters[:idx], e.counters[idx+1:]...)
 	delete(e.comp, id)
@@ -786,9 +839,15 @@ func (e *Engine) Move(id string, dir int) error {
 		e.mu.Unlock()
 		return ErrNotFound
 	}
-	j := idx + 1
+	// Built-in and hand-made counters are listed apart, so a counter moves
+	// past the next one of its own kind.
+	step := 1
 	if dir < 0 {
-		j = idx - 1
+		step = -1
+	}
+	j := idx + step
+	for j >= 0 && j < len(e.counters) && e.counters[j].Def.Auto != e.counters[idx].Def.Auto {
+		j += step
 	}
 	if j >= 0 && j < len(e.counters) {
 		e.counters[idx], e.counters[j] = e.counters[j], e.counters[idx]

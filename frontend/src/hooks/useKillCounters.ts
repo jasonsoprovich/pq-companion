@@ -16,6 +16,10 @@ export interface KillCountersHook {
   // backend-stamped (log) times, so a skewed local clock must not shift them.
   skewSecs: number
   killSource: 'log' | 'zeal'
+  zone: string
+  // Built-in event switches.
+  autoOff: boolean
+  disabledPresets: string[]
   loaded: boolean
   error: string
   act: (id: string, body: KillCounterAction) => Promise<void>
@@ -26,6 +30,9 @@ export function useKillCounters(): KillCountersHook {
   const [counters, setCounters] = useState<KillCounter[]>([])
   const [skewSecs, setSkewSecs] = useState(0)
   const [killSource, setKillSource] = useState<'log' | 'zeal'>('log')
+  const [zone, setZone] = useState('')
+  const [autoOff, setAutoOff] = useState(false)
+  const [disabledPresets, setDisabledPresets] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
@@ -33,6 +40,9 @@ export function useKillCounters(): KillCountersHook {
     setCounters(s.counters ?? [])
     if (s.now) setSkewSecs(s.now - Date.now() / 1000)
     setKillSource(s.kill_source ?? 'log')
+    setZone(s.zone ?? '')
+    setAutoOff(!!s.auto_off)
+    setDisabledPresets(s.disabled_presets ?? [])
     setLoaded(true)
   }, [])
 
@@ -56,7 +66,7 @@ export function useKillCounters(): KillCountersHook {
     }
   }, [apply])
 
-  return { counters, skewSecs, killSource, loaded, error, act, apply }
+  return { counters, skewSecs, killSource, zone, autoOff, disabledPresets, loaded, error, act, apply }
 }
 
 // useNowSecs ticks once a second while `active`, returning server-adjusted

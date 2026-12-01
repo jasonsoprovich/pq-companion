@@ -52,6 +52,12 @@ export interface KillCounterDef {
   name: string
   group?: string
   preset?: string
+  // Immutable identity of a built-in row within its preset.
+  preset_counter?: string
+  // A built-in event counter the app keeps for you (can't be deleted).
+  auto?: boolean
+  // The row's own on/off. For built-in rows the master and preset switches
+  // also gate it: see KillCounter.effective_enabled.
   enabled: boolean
   mobs?: string[]
   pattern?: string
@@ -74,6 +80,12 @@ export interface KillCounter {
   // zone_copy is the zone server a zone counter's count was made in;
   // entering another copy of the zone starts it over.
   zone_copy?: string
+  // Computed by the backend: enabled, and for a built-in row the master and
+  // preset switches are on too.
+  effective_enabled: boolean
+  // Belongs on the overlay now: hand-made rows whenever on and in zone;
+  // built-in rows only while their event is under way in the current zone.
+  active: boolean
 }
 
 export interface KillCountersState {
@@ -82,6 +94,10 @@ export interface KillCountersState {
   // Where kills are counted from: 'zeal' once a Zeal death event has arrived
   // on the current pipe connection (every death in the zone), else 'log'.
   kill_source?: 'log' | 'zeal'
+  zone: string // current zone (long name), '' when unknown
+  // Built-in event switches.
+  auto_off: boolean
+  disabled_presets: string[]
 }
 
 export interface KillCounterPreset {
@@ -90,7 +106,6 @@ export interface KillCounterPreset {
   zone: string
   description: string
   counters: KillCounterDef[]
-  installed: boolean
 }
 
 export type KillCounterAction =

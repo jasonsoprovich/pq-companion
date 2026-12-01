@@ -128,28 +128,46 @@ func (h *killsHandler) counterState(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *killsHandler) presets(w http.ResponseWriter, _ *http.Request) {
-	type presetInfo struct {
-		killtracker.Preset
-		Installed bool `json:"installed"`
-	}
-	ps := killtracker.Presets()
-	out := make([]presetInfo, len(ps))
-	for i, p := range ps {
-		out[i] = presetInfo{Preset: p, Installed: h.counters.HasPreset(p.Key)}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"presets": out})
+	writeJSON(w, http.StatusOK, map[string]any{"presets": killtracker.Presets()})
 }
 
-func (h *killsHandler) installPreset(w http.ResponseWriter, r *http.Request) {
-	key := chi.URLParam(r, "key")
-	if h.counters.HasPreset(key) {
-		writeError(w, http.StatusConflict, "preset already installed")
-		return
-	}
-	if _, err := h.counters.InstallPreset(key); err != nil {
+// enablePresetRows handles POST /api/kill-counters/presets/{key}/enable-rows:
+// turns every row of a built-in preset on (for a partly-on preset).
+func (h *killsHandler) enablePresetRows(w http.ResponseWriter, r *http.Request) {
+	if err := h.counters.EnablePreset(chi.URLParam(r, "key")); err != nil {
 		h.counterError(w, err)
 		return
 	}
+	writeJSON(w, http.StatusOK, h.counters.State())
+}
+
+type autoSettingsRequest struct {
+	Off             bool     `json:"off"`
+	DisabledPresets []string `json:"disabled_presets"`
+}
+
+// setAutoSettings handles PUT /api/kill-counters/auto: the master and
+// per-preset switches for built-in event counters. Saved to config and
+// applied to the engine; rows' own Enabled flags are never touched.
+func (h *killsHandler) setAutoSettings(w http.ResponseWriter, r *http.Request) {
+	var req autoSettingsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if req.DisabledPresets == nil {
+		req.DisabledPresets = []string{}
+	}
+	if h.mgr != nil {
+		if err := h.mgr.Modify(func(c *config.Config) {
+			c.KillCounters.AutoOff = req.Off
+			c.KillCounters.DisabledPresets = req.DisabledPresets
+		}); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to save config")
+			return
+		}
+	}
+	h.counters.SetAutoSettings(killtracker.AutoSettings{Off: req.Off, DisabledPresets: req.DisabledPresets})
 	writeJSON(w, http.StatusOK, h.counters.State())
 }
 
@@ -172,6 +190,8 @@ func (h *killsHandler) createCounter(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Built-in rows only come from ReconcilePresets.
+	def.Auto, def.PresetCounter = false, ""
 	if _, err := h.counters.Create(def); err != nil {
 		h.counterError(w, err)
 		return
@@ -246,6 +266,10 @@ func (h *killsHandler) action(w http.ResponseWriter, r *http.Request) {
 func (h *killsHandler) counterError(w http.ResponseWriter, err error) {
 	if errors.Is(err, killtracker.ErrNotFound) {
 		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if errors.Is(err, killtracker.ErrBuiltIn) {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	writeError(w, http.StatusBadRequest, err.Error())

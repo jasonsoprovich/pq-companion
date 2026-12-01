@@ -99,6 +99,14 @@ func NewRouter(database *db.DB, hub *ws.Hub, cfgMgr *config.Manager, zealWatcher
 	quests := &questsHandler{db: database}
 	favRecipes := &favoriteRecipesHandler{store: charStore, db: database}
 	cfg := &configHandler{mgr: cfgMgr, hub: hub, backupMgr: backupMgr, actualPort: actualPort}
+	if killCounters != nil {
+		cfg.onUpdate = func(c config.Config) {
+			killCounters.SetAutoSettings(killtracker.AutoSettings{
+				Off:             c.KillCounters.AutoOff,
+				DisabledPresets: c.KillCounters.DisabledPresets,
+			})
+		}
+	}
 	charactersH := &charactersHandler{store: charStore, mgr: cfgMgr, db: database, watcher: zealWatcher}
 	statSnapshotsH := &statSnapshotsHandler{charStore: charStore, store: mystatsStore}
 	search := &searchHandler{db: database}
@@ -550,7 +558,8 @@ func NewRouter(database *db.DB, hub *ws.Hub, cfgMgr *config.Manager, zealWatcher
 			r.Get("/", killsH.counterState)
 			r.Post("/", killsH.createCounter)
 			r.Get("/presets", killsH.presets)
-			r.Post("/presets/{key}", killsH.installPreset)
+			r.Post("/presets/{key}/enable-rows", killsH.enablePresetRows)
+			r.Put("/auto", killsH.setAutoSettings)
 			r.Put("/{id}", killsH.updateCounter)
 			r.Delete("/{id}", killsH.deleteCounter)
 			r.Post("/{id}/action", killsH.action)

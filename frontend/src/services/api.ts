@@ -2199,8 +2199,14 @@ export function getKillCounterPresets(): Promise<{ presets: import('../types/kil
   return get<{ presets: import('../types/kills').KillCounterPreset[] }>('/api/kill-counters/presets')
 }
 
-export function installKillCounterPreset(key: string): Promise<KillCountersState> {
-  return post<KillCountersState>(`/api/kill-counters/presets/${encodeURIComponent(key)}`)
+// Turns every row of a built-in event preset on (a partly-on preset).
+export function enableKillCounterPresetRows(key: string): Promise<KillCountersState> {
+  return post<KillCountersState>(`/api/kill-counters/presets/${encodeURIComponent(key)}/enable-rows`)
+}
+
+// Master and per-preset switches for built-in event counters.
+export function setKillCounterAuto(off: boolean, disabledPresets: string[]): Promise<KillCountersState> {
+  return put<KillCountersState>('/api/kill-counters/auto', { off, disabled_presets: disabledPresets })
 }
 
 export function createKillCounter(def: Omit<KillCounterDef, 'id'>): Promise<KillCountersState> {
