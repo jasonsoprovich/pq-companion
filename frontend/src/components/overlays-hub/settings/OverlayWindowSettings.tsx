@@ -208,11 +208,11 @@ export function OverlayLockModeCard({
         When an overlay is locked it can&rsquo;t be moved or resized. Choose how
         each one reacts to the mouse while locked. To position one, use its{' '}
         <span style={{ color: 'var(--color-foreground)' }}>Pop out</span> button
-        to open the window and drag it where you want. On a multi-monitor setup,
+        (the arrow) to open the window and drag it where you want. On a multi-monitor setup,
         use its <span style={{ color: 'var(--color-foreground)' }}>Monitor</span>{' '}
         dropdown to send it to another screen.{' '}
         <span style={{ color: 'var(--color-foreground)' }}>Reset position</span>{' '}
-        recenters a drifted overlay on your primary monitor.{' '}
+        (the crosshair) recenters a drifted overlay on your primary monitor.{' '}
         <span style={{ color: 'var(--color-foreground)' }}>Opacity</span> and{' '}
         <span style={{ color: 'var(--color-foreground)' }}>Fade</span> override
         the global Overlay Opacity and Fade When Inactive settings for just
@@ -266,9 +266,9 @@ export function OverlayLockModeCard({
         style={{
           display: 'grid',
           gridTemplateColumns: multiMonitor
-            ? 'minmax(80px,1fr) auto auto auto auto auto auto'
-            : 'minmax(80px,1fr) auto auto auto auto auto',
-          columnGap: 10,
+            ? 'minmax(70px,1fr) auto auto auto auto auto auto'
+            : 'minmax(70px,1fr) auto auto auto auto auto',
+          columnGap: 8,
           rowGap: 8,
           alignItems: 'center',
         }}
@@ -294,11 +294,14 @@ export function OverlayLockModeCard({
               <span className="text-sm truncate" style={{ color: 'var(--color-foreground)' }}>
                 {def.label}
               </span>
+              {/* Icon-only so the row fits the 640px settings drawer; the
+                  title explains each button. */}
               <button
                 onClick={() => togglePopout(def.name)}
-                className="flex items-center justify-center gap-1 rounded px-2 py-1"
+                aria-label={popoutStates[def.name] ? `Close ${def.label}` : `Pop out ${def.label}`}
+                className="flex items-center justify-center rounded py-1"
                 style={{
-                  width: 84,
+                  width: 28,
                   backgroundColor: popoutStates[def.name] ? 'var(--color-primary)' : 'var(--color-surface-2)',
                   border: '1px solid var(--color-border)',
                   color: popoutStates[def.name] ? '#fff' : 'var(--color-muted-foreground)',
@@ -310,17 +313,14 @@ export function OverlayLockModeCard({
                     : `Pop out ${def.label} as a floating window so you can position it`
                 }
               >
-                <ExternalLink size={11} />
-                {popoutStates[def.name] ? 'Close' : 'Pop out'}
+                <ExternalLink size={12} />
               </button>
-              {/* "Reset" + Crosshair — the label makes the button's purpose
-                  obvious; it stays compact enough to leave room for the
-                  lock-mode toggle and Monitor dropdown without clipping. */}
               <button
                 onClick={() => window.electron?.overlay?.resetPosition?.(def.name)}
-                className="flex items-center justify-center gap-1 rounded px-2 py-1"
+                aria-label={`Reset ${def.label} position`}
+                className="flex items-center justify-center rounded py-1"
                 style={{
-                  width: 84,
+                  width: 28,
                   backgroundColor: 'var(--color-surface-2)',
                   border: '1px solid var(--color-border)',
                   color: 'var(--color-muted-foreground)',
@@ -328,7 +328,7 @@ export function OverlayLockModeCard({
                 }}
                 title={`Reset position — recenter the ${def.label} overlay on the primary monitor and unlock it`}
               >
-                <Crosshair size={11} /> Reset
+                <Crosshair size={12} />
               </button>
               {multiMonitor && (
                 <select
@@ -336,7 +336,7 @@ export function OverlayLockModeCard({
                   onChange={(e) => moveToDisplay(def.name, Number(e.target.value))}
                   className="rounded px-1.5 py-1 outline-none"
                   style={{
-                    maxWidth: 120,
+                    maxWidth: 110,
                     backgroundColor: 'var(--color-surface-2)',
                     border: '1px solid var(--color-border)',
                     color: 'var(--color-foreground)',
