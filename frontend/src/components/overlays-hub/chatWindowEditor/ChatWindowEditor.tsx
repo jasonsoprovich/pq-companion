@@ -271,7 +271,15 @@ export default function ChatWindowEditor({
                 highlightId={newRuleId}
               />
             )}
-            {tab === 'appearance' && <AppearanceTab draft={draft} setDraft={setDraft} />}
+            {tab === 'appearance' && (
+              <AppearanceTab
+                draft={draft}
+                setDraft={setDraft}
+                namedChannels={namedChannels}
+                lines={win.state.lines}
+                focusTabs={section === 'tabs'}
+              />
+            )}
             {tab === 'test' && <TestTab draft={draft} defaultCharacter={active} />}
             {tab === 'window' && (
               <div className="flex flex-col gap-3">

@@ -8,6 +8,7 @@ import type {
   ChatRule,
   ChatSimpleKind,
   ChatTestResult,
+  ChatLine,
   ChatLineKind,
   ChatVerdict,
   ChatWindowDef,
@@ -45,6 +46,7 @@ import {
   otherKindsOf,
 } from '../../../lib/chatWindow'
 import { DEFAULT_MAX_TELL_TABS, tabsOffered } from '../../../lib/chatTabs'
+import TabsEditor from './TabsEditor'
 
 function Check({
   checked,
@@ -380,9 +382,16 @@ export function RulesTab({
 export function AppearanceTab({
   draft,
   setDraft,
+  namedChannels,
+  lines,
+  focusTabs,
 }: {
   draft: ChatWindowDef
   setDraft: (d: ChatWindowDef) => void
+  namedChannels: string[]
+  // The window's lines, for turning automatic tabs into custom ones.
+  lines: ChatLine[]
+  focusTabs?: boolean
 }): React.ReactElement {
   const a = draft.appearance
   const setA = (p: Partial<ChatWindowDef['appearance']>): void =>
@@ -458,10 +467,10 @@ export function AppearanceTab({
               className="mt-0.5"
             />
             <span>
-              Tabs per channel
+              Tabs
               <span className="block text-[11px]" style={{ color: 'var(--color-muted-foreground)' }}>
                 {tabsOffered(draft)
-                  ? 'A tab for each channel. A tab with new lines fills with its color and pulses, with a count.'
+                  ? 'A tab with new lines fills with its color and pulses, with a count. Right-click a tab in the window to mute it.'
                   : 'Pick two or more sources (Sources tab) to use tabs.'}
               </span>
             </span>
@@ -490,6 +499,9 @@ export function AppearanceTab({
               </Row>
             )}
           </div>
+        )}
+        {a.layout === 'tabs' && (
+          <TabsEditor draft={draft} setDraft={setDraft} namedChannels={namedChannels} lines={lines} focus={focusTabs} />
         )}
       </Box>
       <Box>
