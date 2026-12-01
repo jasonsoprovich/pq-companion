@@ -134,7 +134,7 @@ func TestEvaluate(t *testing.T) {
 		{"a geonid shaman begins to cast a spell.", VerdictFiltered, ""},
 	}
 	for _, tc := range cases {
-		l := lineFromLog(t0, tc.line, "Osui")
+		l := lineFromLog(t0, tc.line, "Osui", nil)
 		got := cw.evaluate(&l)
 		rule := ""
 		if got.rule != nil {
@@ -164,7 +164,7 @@ func TestSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		l := lineFromLog(t0, tc.line, "Osui")
+		l := lineFromLog(t0, tc.line, "Osui", nil)
 		if got := compileWindow(v, "Osui").evaluate(&l).shown(); got != tc.want {
 			t.Errorf("%+v on %q = %v", tc.src, tc.line, got)
 		}
@@ -180,12 +180,12 @@ func TestStandardText(t *testing.T) {
 		"Klaital says, 'hail'":           "Klaital says, 'hail'",
 	}
 	for in, want := range cases {
-		if got := lineFromLog(t0, in, "Osui").Text; got != want {
+		if got := lineFromLog(t0, in, "Osui", nil).Text; got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}
 	}
 	// A history row rebuilds to the same text as the live line.
-	live := lineFromLog(t0, "Klaital tells General:4, 'lfg'", "Osui")
+	live := lineFromLog(t0, "Klaital tells General:4, 'lfg'", "Osui", nil)
 	hist := lineFromHistory(chat.Message{Character: "Osui", Channel: "general", Direction: chat.DirectionIn,
 		Peer: "Klaital", Message: "lfg", TS: t0.Unix()})
 	if live.Text != hist.Text || keyOf(live) != keyOf(hist) {

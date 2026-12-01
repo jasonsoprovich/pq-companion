@@ -57,6 +57,20 @@ func Validate(def WindowDef) (WindowDef, error) {
 		channels = append(channels, c)
 	}
 	def.Sources.Channels = channels
+	kinds := []string{}
+	seenKind := map[string]bool{}
+	for _, k := range def.Sources.OtherKinds {
+		k = strings.ToLower(strings.TrimSpace(k))
+		if knownKinds[k] && !seenKind[k] {
+			seenKind[k] = true
+			kinds = append(kinds, k)
+		}
+	}
+	// Every kind picked is the same as none: keep the short form.
+	if len(kinds) == 0 || len(kinds) == len(Kinds) {
+		kinds = nil
+	}
+	def.Sources.OtherKinds = kinds
 	if len(channels) == 0 && !def.Sources.AllNamed && !def.Sources.Other {
 		return def, fmt.Errorf("pick at least one channel or other log lines")
 	}
@@ -84,8 +98,8 @@ func Validate(def WindowDef) (WindowDef, error) {
 	a.Opacity = clamp(a.Opacity, 0.1, 1)
 	colors := map[string]string{}
 	for k, v := range a.ChannelColors {
-		k = normChannel(k)
-		if k != ChannelOther && !channelRe.MatchString(k) {
+		k = normKey(k)
+		if _, isOther := splitOtherKey(k); !isOther && !channelRe.MatchString(k) {
 			continue
 		}
 		if colorRe.MatchString(v) {
@@ -124,6 +138,21 @@ func clamp(v, lo, hi float64) float64 {
 		return hi
 	}
 	return v
+}
+
+// normKey normalizes a channel key that may also be a category key:
+// "other:<kind>" with a known kind stays as it is, any other "other:…"
+// becomes "other", and the rest go through normChannel. Used wherever a
+// category is allowed (colors, rule channels, tab sources).
+func normKey(c string) string {
+	c = strings.ToLower(strings.TrimSpace(c))
+	if strings.HasPrefix(c, otherKeyPrefix) {
+		if _, ok := splitOtherKey(c); ok {
+			return c
+		}
+		return ChannelOther
+	}
+	return normChannel(c)
 }
 
 // normChannel lowercases a channel key and drops a named channel's slot
@@ -173,8 +202,8 @@ func validateRule(r *Rule, keep bool) error {
 	if len(r.Name) > MaxNameLen {
 		return fmt.Errorf("name is longer than %d characters", MaxNameLen)
 	}
-	r.Channel = normChannel(r.Channel)
-	if r.Channel != "" && !channelRe.MatchString(r.Channel) {
+	r.Channel = normKey(r.Channel)
+	if _, isOther := splitOtherKey(r.Channel); r.Channel != "" && !isOther && !channelRe.MatchString(r.Channel) {
 		return fmt.Errorf("invalid channel %q", r.Channel)
 	}
 	speakers := r.Speakers[:0:0]

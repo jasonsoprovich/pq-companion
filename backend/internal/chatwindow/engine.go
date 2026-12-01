@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jasonsoprovich/pq-companion/backend/internal/chat"
+	"github.com/jasonsoprovich/pq-companion/backend/internal/logparser"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/ws"
 )
 
@@ -56,6 +57,9 @@ type Engine struct {
 	replaySaved map[string]WindowState
 	// names lists known player names for Suggest (see SetNameSource).
 	names func(name string) bool
+	// kinds classifies live non-chat lines. Reset on replay start/stop and
+	// character changes so its MOTD state never crosses between them.
+	kinds *kindClassifier
 }
 
 // NewEngine loads stored windows. store, hub and history may be nil.
@@ -70,6 +74,7 @@ func NewEngine(store *Store, hub Broadcaster, history History, activeChar func()
 		comp:       map[string]*compiledWindow{},
 		pending:    map[string][]Line{},
 		filledFor:  map[string]string{},
+		kinds:      newKindClassifier(),
 	}
 	e.lastEpoch = e.now().UnixMilli()
 	if store != nil {
@@ -139,11 +144,15 @@ func (e *Engine) recompileLocked(self string) {
 // enabled window. The line is classified once, whatever the window count.
 func (e *Engine) HandleLine(ts time.Time, msg string) {
 	self := e.self()
-	line := lineFromLog(ts, msg, self)
 	nowMs := e.now().UnixMilli()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.recompileLocked(self)
+	var kc *kindClassifier
+	if e.anyOtherLocked() {
+		kc = e.kinds
+	}
+	line := lineFromLog(ts, msg, self, kc)
 	for _, w := range e.windows {
 		cw := e.comp[w.Def.ID]
 		if !w.Def.Enabled || cw == nil {
@@ -159,6 +168,17 @@ func (e *Engine) HandleLine(ts time.Time, msg string) {
 	}
 }
 
+// anyOtherLocked reports whether an enabled window takes other log lines,
+// so chat-only setups skip classifying them.
+func (e *Engine) anyOtherLocked() bool {
+	for _, w := range e.windows {
+		if w.Def.Enabled && w.Def.Sources.Other {
+			return true
+		}
+	}
+	return false
+}
+
 // appendLocked adds a shown line to a window, pins it when asked, and queues
 // it for the next flush.
 func (e *Engine) appendLocked(w *Window, l Line, pinMinutes int, nowMs int64) {
@@ -166,11 +186,20 @@ func (e *Engine) appendLocked(w *Window, l Line, pinMinutes int, nowMs int64) {
 	st.Seq++
 	l.Seq = st.Seq
 	st.Lines = append(st.Lines, l)
-	// Trim in bulk once the buffer reaches twice its size, so a full window
-	// doesn't copy every line on every append. Snapshots show the last
-	// MaxLines (see cloneWindow).
-	if len(st.Lines) >= 2*w.Def.MaxLines {
-		st.Lines = append([]Line(nil), st.Lines[len(st.Lines)-w.Def.MaxLines:]...)
+	// Trim in bulk, MaxLines appends past the last trim, so a full window
+	// doesn't copy every line on every append. Each bucket (chat, other)
+	// keeps MaxLines (see trimBuckets); snapshots show the same (see
+	// cloneWindow).
+	trimAt := st.trimAt
+	if trimAt == 0 {
+		trimAt = 2 * w.Def.MaxLines
+	}
+	if len(st.Lines) >= trimAt {
+		trimmed := trimBuckets(st.Lines, w.Def.MaxLines)
+		if len(trimmed) != len(st.Lines) {
+			st.Lines = append([]Line(nil), trimmed...)
+		}
+		st.trimAt = len(st.Lines) + w.Def.MaxLines
 	}
 	if pinMinutes > 0 {
 		st.Pins = append(st.Pins, Pin{Seq: l.Seq, Until: nowMs + int64(pinMinutes)*60_000, Line: l})
@@ -308,10 +337,8 @@ func refilterLocked(w *Window, cw *compiledWindow) {
 			lines = append(lines, l)
 		}
 	}
-	st.Lines = lines
-	if n := len(st.Lines) - w.Def.MaxLines; n > 0 {
-		st.Lines = append([]Line(nil), st.Lines[n:]...)
-	}
+	st.Lines = trimBuckets(lines, w.Def.MaxLines)
+	st.trimAt = 0
 	pins := st.Pins[:0:0]
 	for _, p := range st.Pins {
 		if v := cw.evaluate(&p.Line); v.result == VerdictKept {
@@ -327,6 +354,7 @@ func refilterLocked(w *Window, cw *compiledWindow) {
 // CharacterChanged refills windows from the new character's chat history
 // (each window once per character). Call it on every active-character change.
 func (e *Engine) CharacterChanged(character string) {
+	e.kinds.reset()
 	e.refill(character, "")
 }
 
@@ -460,9 +488,8 @@ func mergeHistoryLocked(w *Window, hist []Line) {
 	}
 	merged = append(merged, st.Lines...)
 	sort.SliceStable(merged, func(i, j int) bool { return merged[i].TS < merged[j].TS })
-	if n := len(merged) - w.Def.MaxLines; n > 0 {
-		merged = merged[n:]
-	}
+	merged = trimBuckets(merged, w.Def.MaxLines)
+	st.trimAt = 0
 	remap := make(map[int64]int64, len(merged))
 	for i := range merged {
 		st.Seq++
@@ -492,6 +519,7 @@ func (e *Engine) SetReplaying(active bool) {
 		e.mu.Unlock()
 		return
 	}
+	e.kinds.reset()
 	if active {
 		e.replaySaved = make(map[string]WindowState, len(e.windows))
 		for _, w := range e.windows {
@@ -696,13 +724,11 @@ func cloneState(st WindowState) WindowState {
 	return st
 }
 
-// cloneWindow snapshots a window, showing at most its last MaxLines lines
-// (the buffer can run up to twice that between bulk trims).
+// cloneWindow snapshots a window, showing at most the last MaxLines lines
+// of each bucket (the buffer runs longer between bulk trims).
 func cloneWindow(w *Window) Window {
 	st := w.State
-	if n := len(st.Lines) - w.Def.MaxLines; n > 0 && w.Def.MaxLines > 0 {
-		st.Lines = st.Lines[n:]
-	}
+	st.Lines = trimBuckets(st.Lines, w.Def.MaxLines)
 	return Window{Def: w.Def, State: cloneState(st)}
 }
 
@@ -723,9 +749,12 @@ func (e *Engine) State() State {
 var logPrefixRe = regexp.MustCompile(`^\[[^\]]*\d{4}\]\s*`)
 
 // TestLines dry-runs log lines against an unsaved definition. Pasted lines
-// may keep their [timestamp] prefix; blank lines are skipped. character
-// stands in for the active character ({c}, the outgoing speaker); the
-// Characters filter is ignored.
+// may keep their [timestamp] prefix, which is used as the line's time (it
+// matters to the guild MOTD guess); lines without one are taken as a second
+// apart. Blank lines are skipped. character stands in for the active
+// character ({c}, the outgoing speaker); the Characters filter is ignored.
+// Kinds come from a classifier of its own, so a test never touches the live
+// MOTD state.
 func (e *Engine) TestLines(def WindowDef, lines []string, character string) TestResult {
 	v, err := Validate(def)
 	if err != nil {
@@ -737,13 +766,20 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 	v.Characters = nil
 	cw := compileWindow(v, character)
 	res := TestResult{Steps: []TestStep{}, Def: &v}
-	now := e.now()
+	at := e.now()
+	kc := newKindClassifier()
 	for _, raw := range lines {
-		msg := strings.TrimSpace(logPrefixRe.ReplaceAllString(strings.TrimSpace(raw), ""))
+		raw = strings.TrimSpace(raw)
+		if ts, _, ok := logparser.ParseRawLine(raw); ok {
+			at = ts
+		} else {
+			at = at.Add(time.Second)
+		}
+		msg := strings.TrimSpace(logPrefixRe.ReplaceAllString(raw, ""))
 		if msg == "" {
 			continue
 		}
-		l := lineFromLog(now, msg, character)
+		l := lineFromLog(at, msg, character, kc)
 		vd := cw.evaluate(&l)
 		step := TestStep{Line: msg, Text: l.Text, Verdict: vd.result, Color: vd.color, Pin: vd.pin > 0}
 		if vd.rule != nil {

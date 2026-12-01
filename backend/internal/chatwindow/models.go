@@ -83,8 +83,11 @@ type Sources struct {
 	Channels []string `json:"channels"`
 	// AllNamed takes every named channel, including ones not listed.
 	AllNamed bool `json:"all_named,omitempty"`
-	// Other takes every log line that isn't chat (combat, spells, system).
+	// Other takes log lines that aren't chat (combat, spells, system).
 	Other bool `json:"other,omitempty"`
+	// OtherKinds limits Other to these kinds (KindSystem, …). Empty takes
+	// every kind, which is how windows saved before kinds existed behave.
+	OtherKinds []string `json:"other_kinds,omitempty"`
 }
 
 // Rule is one keep or hide rule.
@@ -92,8 +95,10 @@ type Rule struct {
 	ID      string `json:"id"`
 	Name    string `json:"name,omitempty"`
 	Enabled bool   `json:"enabled"`
-	// Channel, when set, limits the rule to chat lines on that channel and
-	// matches the message body instead of the whole line.
+	// Channel, when set, limits the rule to lines on that channel and, for
+	// chat, matches the message body instead of the whole line. ChannelOther
+	// takes every non-chat line and "other:<kind>" one kind; both match the
+	// whole line.
 	Channel string `json:"channel,omitempty"`
 	// Speakers limits the rule to chat lines from these players
 	// (case-insensitive). Empty = anyone.
@@ -154,6 +159,8 @@ type Line struct {
 	TS        int64  `json:"ts"` // unix ms
 	Character string `json:"character,omitempty"`
 	Channel   string `json:"channel"` // a channel key, or ChannelOther
+	// Kind is a non-chat line's kind (KindSystem, …); empty for chat.
+	Kind      string `json:"kind,omitempty"`
 	Direction string `json:"direction,omitempty"`
 	Speaker   string `json:"speaker,omitempty"`
 	// Peer is a tell's other player (the recipient of an outgoing tell).
@@ -182,6 +189,9 @@ type WindowState struct {
 	// Replay is true while a Log Feed replay fills the window, so clients
 	// can tell replayed lines from live ones.
 	Replay bool `json:"replay,omitempty"`
+	// trimAt is the buffer length that triggers the next bulk trim (0 =
+	// twice MaxLines). See appendLocked.
+	trimAt int
 }
 
 // Window is a definition plus its live contents.

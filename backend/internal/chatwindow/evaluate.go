@@ -21,6 +21,7 @@ type compiledWindow struct {
 	channels   map[string]bool
 	allNamed   bool
 	other      bool
+	otherKinds map[string]bool // nil = every kind
 	characters map[string]bool // nil = any character
 	keep       []compiledRule
 	hide       []compiledRule
@@ -77,6 +78,12 @@ func compileWindow(def WindowDef, self string) *compiledWindow {
 	for _, c := range def.Sources.Channels {
 		cw.channels[c] = true
 	}
+	if def.Sources.Other && len(def.Sources.OtherKinds) > 0 {
+		cw.otherKinds = make(map[string]bool, len(def.Sources.OtherKinds))
+		for _, k := range def.Sources.OtherKinds {
+			cw.otherKinds[k] = true
+		}
+	}
 	if len(def.Characters) > 0 {
 		cw.characters = make(map[string]bool, len(def.Characters))
 		for _, c := range def.Characters {
@@ -106,7 +113,7 @@ func (cw *compiledWindow) wants(l *Line) bool {
 		return false
 	}
 	if !l.isChat() {
-		return cw.other
+		return cw.other && (cw.otherKinds == nil || cw.otherKinds[l.kind()])
 	}
 	if cw.channels[l.Channel] {
 		return true
@@ -117,7 +124,11 @@ func (cw *compiledWindow) wants(l *Line) bool {
 // match runs one rule against a line.
 func (cr *compiledRule) match(l *Line) bool {
 	r := &cr.rule
-	if r.Channel != "" && l.Channel != r.Channel {
+	if kind, isOther := splitOtherKey(r.Channel); isOther {
+		if l.isChat() || (kind != "" && l.kind() != kind) {
+			return false
+		}
+	} else if r.Channel != "" && l.Channel != r.Channel {
 		return false
 	}
 	if cr.speakers != nil && (!l.isChat() || !cr.speakers[strings.ToLower(l.Speaker)]) {
@@ -126,7 +137,9 @@ func (cr *compiledRule) match(l *Line) bool {
 	if cr.re == nil {
 		return true
 	}
-	if r.Channel != "" {
+	// A channel-scoped rule matches a chat line's message body; non-chat
+	// lines have no body, so they match on the whole line.
+	if r.Channel != "" && l.isChat() {
 		return cr.re.MatchString(l.Message)
 	}
 	return cr.re.MatchString(l.Text)

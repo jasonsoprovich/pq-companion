@@ -10,13 +10,19 @@ import (
 )
 
 // lineFromLog builds a Line from a live log message (timestamp stripped).
-// self is the active character.
-func lineFromLog(ts time.Time, msg, self string) Line {
+// self is the active character. A non-chat line gets its Kind from kc when
+// kc is non-nil (classifying costs a regex pass, so callers skip it when no
+// window takes other lines).
+func lineFromLog(ts time.Time, msg, self string, kc *kindClassifier) Line {
 	msg = strings.TrimRight(msg, "\r\n")
 	if c, ok := linematch.ClassifyChat(msg, self); ok {
 		return chatLine(ts.UnixMilli(), self, c.Channel, c.Direction, c.Speaker, c.Peer, c.Message)
 	}
-	return Line{TS: ts.UnixMilli(), Character: self, Channel: ChannelOther, Text: msg}
+	l := Line{TS: ts.UnixMilli(), Character: self, Channel: ChannelOther, Text: msg}
+	if kc != nil {
+		l.Kind = kc.classify(l.TS, self, msg)
+	}
+	return l
 }
 
 // lineFromHistory rebuilds a Line from a chat history row (whose ts is in
@@ -122,3 +128,56 @@ func keyOf(l Line) lineKey {
 
 // isChat reports whether a line is chat (not ChannelOther).
 func (l Line) isChat() bool { return l.Channel != ChannelOther }
+
+// kind is a non-chat line's kind, misc when unset (a line stored before
+// kinds existed, or one built without a classifier).
+func (l Line) kind() string {
+	if l.Kind == "" {
+		return KindMisc
+	}
+	return l.Kind
+}
+
+// trimBuckets keeps the newest max chat lines and the newest max non-chat
+// lines, in order. Two buckets, so a flood of combat lines can't push chat
+// out of a window that takes both (chat refills from history only on a
+// character change; other lines never do). Returns lines itself when
+// nothing goes.
+func trimBuckets(lines []Line, max int) []Line {
+	if max <= 0 || len(lines) <= max {
+		return lines
+	}
+	chat, other := 0, 0
+	for i := range lines {
+		if lines[i].isChat() {
+			chat++
+		} else {
+			other++
+		}
+	}
+	if chat <= max && other <= max {
+		return lines
+	}
+	dropChat, dropOther := chat-max, other-max
+	out := make([]Line, 0, len(lines)-maxInt(dropChat, 0)-maxInt(dropOther, 0))
+	for _, l := range lines {
+		if l.isChat() {
+			if dropChat > 0 {
+				dropChat--
+				continue
+			}
+		} else if dropOther > 0 {
+			dropOther--
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
