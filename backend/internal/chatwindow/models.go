@@ -66,6 +66,10 @@ const (
 	DefaultMaxTellTabs = 8
 	MinMaxTellTabs     = 2
 	LimitMaxTellTabs   = 30
+	// Custom tabs.
+	MaxTabs       = 20
+	MaxTabNameLen = 40
+	MaxTabSources = 50
 )
 
 // Layout values: one list for every channel, or a tab per channel.
@@ -133,6 +137,27 @@ type Appearance struct {
 	// with at most MaxTellTabs open (0 = DefaultMaxTellTabs).
 	TellTabs    bool `json:"tell_tabs,omitempty"`
 	MaxTellTabs int  `json:"max_tell_tabs,omitempty"`
+	// Tabs are the user's own tabs (tabs layout), in order. Empty = one
+	// tab per source, made automatically. Kept when the layout changes, so
+	// switching back and forth doesn't lose them.
+	Tabs []Tab `json:"tabs,omitempty"`
+	// MoreQuiet mutes the leftover tab custom tabs grow when a line is in
+	// none of them.
+	MoreQuiet bool `json:"more_quiet,omitempty"`
+}
+
+// Tab is one custom tab: the lines of its sources, which may overlap
+// another tab's (guild in both "Social" and "Guild").
+type Tab struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Sources are channel keys, NamedWildcard (any named channel),
+	// ChannelOther (every non-chat line) or "other:<kind>".
+	Sources []string `json:"sources"`
+	// Color is the tab's color; "" = its first source's.
+	Color string `json:"color,omitempty"`
+	// Quiet turns off the tab's unread glow and count.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // WindowDef is the user-editable definition of one chat window.

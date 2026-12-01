@@ -120,6 +120,9 @@ func Validate(def WindowDef) (WindowDef, error) {
 		a.MaxTellTabs = DefaultMaxTellTabs
 	}
 	a.MaxTellTabs = int(clamp(float64(a.MaxTellTabs), MinMaxTellTabs, LimitMaxTellTabs))
+	if a.Tabs, err = validateTabs(a.Tabs); err != nil {
+		return def, err
+	}
 
 	if def.MaxLines <= 0 {
 		def.MaxLines = DefaultMaxLines
@@ -138,6 +141,66 @@ func clamp(v, lo, hi float64) float64 {
 		return hi
 	}
 	return v
+}
+
+// validateTabs normalizes custom tabs: names trimmed, ids filled in,
+// sources normalized with unknown and repeated ones dropped, tabs left
+// without sources dropped.
+func validateTabs(tabs []Tab) ([]Tab, error) {
+	if len(tabs) > MaxTabs {
+		return nil, fmt.Errorf("at most %d tabs", MaxTabs)
+	}
+	var out []Tab
+	ids := map[string]bool{}
+	for i, t := range tabs {
+		t.Name = strings.TrimSpace(t.Name)
+		if t.Name == "" {
+			return nil, fmt.Errorf("tab %d needs a name", i+1)
+		}
+		if len(t.Name) > MaxTabNameLen {
+			return nil, fmt.Errorf("tab %q: name is longer than %d characters", t.Name, MaxTabNameLen)
+		}
+		if t.ID == "" || !keyRe.MatchString(t.ID) || ids[t.ID] {
+			t.ID = newID()
+		}
+		ids[t.ID] = true
+		if t.Color != "" && !colorRe.MatchString(t.Color) {
+			t.Color = ""
+		}
+		if len(t.Sources) > MaxTabSources {
+			return nil, fmt.Errorf("tab %q: at most %d sources", t.Name, MaxTabSources)
+		}
+		seen := map[string]bool{}
+		srcs := []string{}
+		for _, s := range t.Sources {
+			s = normTabSource(s)
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			srcs = append(srcs, s)
+		}
+		if len(srcs) == 0 {
+			continue
+		}
+		t.Sources = srcs
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// normTabSource normalizes one tab source; "" when it isn't valid. Only
+// tab sources may be NamedWildcard.
+func normTabSource(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == NamedWildcard {
+		return s
+	}
+	s = normKey(s)
+	if _, isOther := splitOtherKey(s); isOther || channelRe.MatchString(s) {
+		return s
+	}
+	return ""
 }
 
 // normKey normalizes a channel key that may also be a category key:
