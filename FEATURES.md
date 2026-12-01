@@ -2543,6 +2543,23 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.3 — Custom chat tabs, sorted other lines, self-running kill counters
+
+- **Chat Windows: custom tabs** — tabs hold any mix of channels, named
+  channels and kinds of other line (a line shows in every tab that has
+  it), in any order, with their own name and color; a More tab collects
+  lines no tab takes. Every tab can be muted (right-click in the window or
+  the bell in the editor). "All chat in tabs" starter preset.
+- **Chat Windows: other line kinds** — System, Combat, Spells, Loot and
+  Misc, each a source, a rule filter and a color (System in MOTD yellow,
+  guild MOTD included). Chat and other lines keep separate scrollback.
+- **Built-in kill counters** — event presets track themselves per zone,
+  shown only while their event is under way; Mud, Vine and Dust Ring join
+  Stone Ring, and rings reset on completion.
+- **Gear upgrade badges** on NPC loot, Items search and item pages.
+- **Raid Readiness raid summary** — class counts and uncovered classes by
+  default; the encounter check is a setting.
+
 ## Phase 11 — Project Website
 _Planned_
 
