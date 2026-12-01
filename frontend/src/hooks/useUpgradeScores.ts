@@ -8,11 +8,21 @@ import {
 import { useWebSocket, type WsMessage } from './useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 
+// idle = no item ids or no active character; a verdict ("not an upgrade") is
+// only safe to show once status is 'ready' for the ids asked about.
+export type UpgradeStatus = 'idle' | 'loading' | 'ready' | 'error'
+
 export interface UpgradeInfo {
   // Upgrades only (score > 0).
   scores: Map<number, ItemUpgradeScore>
   // Items carrying one of the character's wanted foci, whatever their score.
   priority: Map<number, ItemPriorityFocus>
+  status: UpgradeStatus
+  // The active character the scores were computed for ('' until resolved).
+  character: string
+  // The sorted id key this result belongs to, so a caller never reads a
+  // previous item's result as the current one's verdict.
+  key: string
 }
 
 /**
@@ -34,26 +44,38 @@ export function useUpgradeScores(itemIds: number[]): Map<number, ItemUpgradeScor
 export function useUpgradeInfo(itemIds: number[]): UpgradeInfo {
   const [info, setInfo] = useState<UpgradeInfo>(EMPTY)
   const [rev, setRev] = useState(0)
-  const key = [...new Set(itemIds)].sort((a, b) => a - b).join(',')
+  const key = upgradeKey(itemIds)
 
   useEffect(() => {
-    setInfo(EMPTY)
-    if (!key) return
+    if (!key) {
+      setInfo(EMPTY)
+      return
+    }
+    setInfo({ ...EMPTY, status: 'loading', key })
     let cancelled = false
     listCharacters()
-      .then((resp) => {
+      .then(async (resp) => {
         const active = resp.active?.toLowerCase()
         const char = resp.characters.find((c) => c.name.toLowerCase() === active)
-        if (!char) return null
-        return getCharacterItemUpgradeScores(char.id, key.split(',').map(Number))
-      })
-      .then((r) => {
-        if (cancelled || !r) return
+        if (!char) {
+          if (!cancelled) setInfo({ ...EMPTY, key })
+          return
+        }
+        const r = await getCharacterItemUpgradeScores(char.id, key.split(',').map(Number))
+        if (cancelled) return
         const byId = <T,>(rec: Record<string, T> | undefined): Map<number, T> =>
           new Map(Object.entries(rec ?? {}).map(([id, v]) => [Number(id), v]))
-        setInfo({ scores: byId(r.scores), priority: byId(r.priority) })
+        setInfo({
+          scores: byId(r.scores),
+          priority: byId(r.priority),
+          status: 'ready',
+          character: char.name,
+          key,
+        })
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setInfo({ ...EMPTY, status: 'error', key })
+      })
     return () => {
       cancelled = true
     }
@@ -69,4 +91,14 @@ export function useUpgradeInfo(itemIds: number[]): UpgradeInfo {
   return info
 }
 
-const EMPTY: UpgradeInfo = { scores: new Map(), priority: new Map() }
+const EMPTY: UpgradeInfo = {
+  scores: new Map(),
+  priority: new Map(),
+  status: 'idle',
+  character: '',
+  key: '',
+}
+
+export function upgradeKey(itemIds: number[]): string {
+  return [...new Set(itemIds)].sort((a, b) => a - b).join(',')
+}

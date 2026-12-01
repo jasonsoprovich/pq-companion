@@ -39,6 +39,7 @@ import { ItemIcon } from './Icon'
 import { ItemTradeskillsTab } from './RecipeView'
 import { SourceNPCTable } from './SourceNPCTable'
 import SpellEffectRow from './SpellEffectRow'
+import UpgradeVerdict from './UpgradeVerdict'
 import MoldPanel from './MoldPanel'
 
 // ── Shared primitives ──────────────────────────────────────────────────────────
@@ -410,6 +411,9 @@ export default function ItemDetailView({
             </button>
             {headerRight}
           </div>
+        </div>
+        <div className="mb-2 -mt-1">
+          <UpgradeVerdict itemId={item.id} />
         </div>
         {/* Tabs */}
         <div className="flex gap-0 overflow-x-auto">

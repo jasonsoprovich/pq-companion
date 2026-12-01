@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
 import { useCachedState } from '../hooks/useCachedState'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -31,6 +31,9 @@ import ItemCompareModal from '../components/ItemCompareModal'
 import { SourceNPCTable } from '../components/SourceNPCTable'
 import { ITEM_SLOTS } from '../lib/itemSlots'
 import WishlistStarButton from '../components/WishlistStarButton'
+import UpgradeVerdict from '../components/UpgradeVerdict'
+import UpgradeBadge from '../components/UpgradeBadge'
+import { useUpgradeInfo } from '../hooks/useUpgradeScores'
 import VariantLinks from '../components/VariantLinks'
 import { ItemTradeskillsTab } from '../components/RecipeView'
 import ItemCharactersTab from '../components/ItemCharactersTab'
@@ -426,6 +429,11 @@ function SearchPane({ selectedId, onSelect }: SearchPaneProps): React.ReactEleme
   const chips = activeChips(filter)
   const hasFilter = chips.length > 0
 
+  // Upgrade pills on the loaded results, scored in one request (capped so a
+  // long "Show more" scroll can't build an unbounded URL).
+  const resultIds = useMemo(() => items.slice(0, 500).map((it) => it.id), [items])
+  const { scores: upgrades, character: upgradeChar } = useUpgradeInfo(resultIds)
+
   const runSearch = useCallback((q: string, f: FilterState) => {
     const seq = ++seqRef.current
     setLoading(true)
@@ -597,6 +605,9 @@ function SearchPane({ selectedId, onSelect }: SearchPaneProps): React.ReactEleme
                   {item.req_level > 0 && ` · Req ${item.req_level}`}
                 </div>
               </div>
+              {upgrades.get(item.id) && (
+                <UpgradeBadge upgrade={upgrades.get(item.id)!} character={upgradeChar} compact />
+              )}
             </button>
           ))}
         {hasMore && (
@@ -1045,6 +1056,10 @@ function DetailPanel({ item }: DetailPanelProps): React.ReactElement {
           >
             Raw Data
           </button>
+        </div>
+
+        <div className="mt-1.5">
+          <UpgradeVerdict itemId={item.id} />
         </div>
 
         {/* Tabs */}

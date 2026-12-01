@@ -20,6 +20,7 @@ import { useNPCTargetDistance, type NPCTargetDistance } from '../hooks/useNPCTar
 import { useLiveValue } from '../hooks/useLiveValue'
 import { LIVE_TTL, STALE_OPACITY, fmtLiveAge } from '../lib/live'
 import { useWishlistItemIds } from '../hooks/useWishlistItemIds'
+import UpgradeBadge from '../components/UpgradeBadge'
 import { useUpgradeInfo } from '../hooks/useUpgradeScores'
 import { useActiveCharacterLevel } from '../hooks/useActiveCharacterLevel'
 import { useOverlayEntityLinks } from '../hooks/useOverlayEntityLinks'
@@ -282,14 +283,12 @@ function LootContent({
               </span>
             )}
             {upgrade && (
-              <span
+              <UpgradeBadge
+                upgrade={upgrade}
                 title={yourPiece && !upgrades.get(item.item_id)
-                  ? `Makes ${yourPiece.name}, a gear upgrade for your active character (${upgrade.slot_label})`
-                  : `Gear upgrade for your active character (${upgrade.slot_label})`}
-                style={{ fontSize: 10, fontWeight: 600, color: '#22c55e', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}
-              >
-                +{upgrade.score.toFixed(0)}
-              </span>
+                    ? `Makes ${yourPiece.name}, a gear upgrade for your active character (${upgrade.slot_label})`
+                    : `Gear upgrade for your active character (${upgrade.slot_label})`}
+              />
             )}
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
               {item.chance.toFixed(1)}%

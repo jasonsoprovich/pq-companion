@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCachedState } from '../hooks/useCachedState'
 import { useActiveCharacterLevel } from '../hooks/useActiveCharacterLevel'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -28,6 +28,8 @@ import NpcModelPreview from '../components/models/NpcModelPreview'
 import { NPCZoneLinks, zoneListLabel } from '../components/NPCZoneLinks'
 import CreateTriggerModal, { type TriggerPrefill } from '../components/CreateTriggerModal'
 import { ItemIcon } from '../components/Icon'
+import UpgradeBadge from '../components/UpgradeBadge'
+import { useUpgradeInfo } from '../hooks/useUpgradeScores'
 import RawDataModal from './../components/RawDataModal'
 import NPCCasterSummarySection from '../components/overlays/NPCCasterSummarySection'
 import { DEFAULT_NPC_OVERLAY_SECTIONS } from '../types/config'
@@ -828,6 +830,13 @@ function DetailPanel({ npc }: DetailPanelProps): React.ReactElement {
   const [activeTab, setActiveTab] = useState<NPCTabKey>('overview')
   const rawFetcher = useCallback(() => getNPCRaw(npc!.id), [npc?.id])
   const charLevel = useActiveCharacterLevel()
+  // Gear Upgrade Finder scores for every drop (regular and zone-wide).
+  const lootIds = useMemo(
+    () => [...(loot?.drops ?? []), ...(loot?.zone_wide_drops ?? [])]
+      .flatMap((d) => d.items.map((it) => it.item_id)),
+    [loot],
+  )
+  const { scores: upgrades, character: upgradeChar } = useUpgradeInfo(lootIds)
 
   useEffect(() => {
     if (!npc) { setSpawns(null); setLoot(null); setFaction(null); setMerchant(null); return }
@@ -916,6 +925,9 @@ function DetailPanel({ npc }: DetailPanelProps): React.ReactElement {
             >
               {item.item_name}
             </span>
+            {upgrades.get(item.item_id) && (
+              <UpgradeBadge upgrade={upgrades.get(item.item_id)!} character={upgradeChar} />
+            )}
             <span className="ml-3 shrink-0 text-xs" style={{ color: 'var(--color-muted)' }}>
               {item.chance.toFixed(1)}%
               {item.multiplier > 1 && ` ×${item.multiplier}`}

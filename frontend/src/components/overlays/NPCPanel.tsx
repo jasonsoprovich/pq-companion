@@ -14,6 +14,7 @@ import { useWishlistItemIds } from '../../hooks/useWishlistItemIds'
 import { useTargetTimers } from '../../hooks/useTargetTimers'
 import { useTargetPlayer } from '../../hooks/useTargetPlayer'
 import { useActiveCharacterLevel } from '../../hooks/useActiveCharacterLevel'
+import UpgradeBadge from '../UpgradeBadge'
 import { useUpgradeInfo } from '../../hooks/useUpgradeScores'
 import { useNPCTargetDistance, type NPCTargetDistance } from '../../hooks/useNPCTargetDistance'
 import { useLiveValue } from '../../hooks/useLiveValue'
@@ -328,15 +329,12 @@ function LootSection({
               </span>
             )}
             {upgrade && (
-              <span
-                className="shrink-0 text-[11px] font-semibold tabular-nums"
-                style={{ color: '#22c55e' }}
+              <UpgradeBadge
+                upgrade={upgrade}
                 title={yourPiece && !upgrades.get(item.item_id)
                   ? `Makes ${yourPiece.name}, a gear upgrade for your active character (${upgrade.slot_label})`
                   : `Gear upgrade for your active character (${upgrade.slot_label})`}
-              >
-                +{upgrade.score.toFixed(0)}
-              </span>
+              />
             )}
             <span className="shrink-0 text-[11px] tabular-nums" style={{ color: 'var(--color-muted)' }}>
               {item.chance.toFixed(1)}%
