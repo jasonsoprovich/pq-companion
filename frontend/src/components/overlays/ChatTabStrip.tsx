@@ -6,10 +6,12 @@
  * close on middle-click). The row never wraps: tabs that don't fit go
  * into a "+N" menu at the end, which takes the color of the first unread
  * tab inside it and pulses too, so hidden tabs still notify. The active
- * tab is always kept visible.
+ * tab is always kept visible. A muted tab never lights up and shows a
+ * bell-off icon. Right-clicking a tab (here or in the +N menu) calls
+ * onTabMenu, for the page's mute / edit menu.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { BellOff, X } from 'lucide-react'
 import type { InteractionProps } from '../../hooks/useOverlayLock'
 import type { ChatTab } from '../../lib/chatTabs'
 import { isConvTab } from '../../lib/chatTabs'
@@ -61,6 +63,11 @@ function TabBody({
       >
         {tab.label}
       </span>
+      {tab.quiet && (
+        <span aria-label="Muted" title="Notifications off" style={{ position: 'relative', flexShrink: 0, display: 'flex', color: 'rgba(255,255,255,0.4)' }}>
+          <BellOff size={Math.max(8, fontPx - 2)} />
+        </span>
+      )}
       {count > 0 && (
         <span
           style={{
@@ -118,6 +125,7 @@ export default function ChatTabStrip({
   onSelect,
   onClose,
   onCloseAllRead,
+  onTabMenu,
   fontPx,
   interactive = true,
   interactionProps,
@@ -128,6 +136,8 @@ export default function ChatTabStrip({
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onCloseAllRead: () => void
+  // Right-click on a tab, with the cursor position.
+  onTabMenu?: (tab: ChatTab, x: number, y: number) => void
   fontPx: number
   interactive?: boolean
   // Marks the strip as a hot region of a locked click-through window.
@@ -207,6 +217,11 @@ export default function ChatTabStrip({
         key={t.id}
         onClick={() => onSelect(t.id)}
         onAuxClick={(e) => { if (e.button === 1 && conv) { e.preventDefault(); onClose(t.id) } }}
+        onContextMenu={(e) => {
+          if (!onTabMenu) return
+          e.preventDefault()
+          onTabMenu(t, e.clientX, e.clientY)
+        }}
         title={t.label}
         data-chat-tab={t.id}
         style={tabStyle(t, count, t.id === active)}
@@ -310,6 +325,12 @@ export default function ChatTabStrip({
               <div
                 key={t.id}
                 onClick={() => { onSelect(t.id); setMenuOpen(false) }}
+                onContextMenu={(e) => {
+                  if (!onTabMenu) return
+                  e.preventDefault()
+                  setMenuOpen(false)
+                  onTabMenu(t, e.clientX, e.clientY)
+                }}
                 onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)' }}
                 onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
                 style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', cursor: 'pointer', fontSize: 11 }}
@@ -328,6 +349,7 @@ export default function ChatTabStrip({
                 >
                   {t.label}
                 </span>
+                {t.quiet && <BellOff size={10} style={{ color: 'rgba(255,255,255,0.4)', flexShrink: 0 }} />}
                 {count > 0 && <span style={{ color: t.color, fontWeight: 700 }}>{count}</span>}
                 {isConvTab(t.id) && (
                   <span

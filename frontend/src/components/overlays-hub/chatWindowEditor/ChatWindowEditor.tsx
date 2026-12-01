@@ -79,19 +79,22 @@ export default function ChatWindowEditor({
   window: win,
   nowMs,
   suggest,
+  section,
   windowTab,
   onClose,
 }: {
   window: ChatWindow
   nowMs: number
   suggest?: { seq: number; mode: 'hide' | 'keep' }
+  // 'tabs' opens on the Appearance tab, scrolled to the tab list.
+  section?: 'tabs'
   windowTab?: React.ReactNode
   onClose: () => void
 }): React.ReactElement {
   const [draft, setDraftState] = useState<ChatWindowDef>(() => cloneDef(win.def))
   // The saved definition the draft started from (see rebase).
   const [base, setBase] = useState<ChatWindowDef>(() => cloneDef(win.def))
-  const [tab, setTab] = useState<Tab>(suggest ? suggest.mode : 'sources')
+  const [tab, setTab] = useState<Tab>(suggest ? suggest.mode : section === 'tabs' ? 'appearance' : 'sources')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')

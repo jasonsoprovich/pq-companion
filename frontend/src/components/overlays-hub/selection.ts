@@ -15,8 +15,15 @@ export type HubSelection =
   | { kind: 'stack'; key: string }
   | { kind: 'custom'; id: string }
   // A chat window. edit opens its editor; suggest also adds a "lines like
-  // this" rule built from that stored line (deep link from the popout).
-  | { kind: 'chat'; id: string; edit?: boolean; suggest?: { seq: number; mode: 'hide' | 'keep' } }
+  // this" rule built from that stored line (deep link from the popout);
+  // section 'tabs' opens it on its tabs ("Edit tabs…" in the popout).
+  | {
+      kind: 'chat'
+      id: string
+      edit?: boolean
+      suggest?: { seq: number; mode: 'hide' | 'keep' }
+      section?: 'tabs'
+    }
 
 export function selectionFromParam(p: string | null, params?: URLSearchParams): HubSelection | null {
   if (!p) return null
@@ -24,7 +31,8 @@ export function selectionFromParam(p: string | null, params?: URLSearchParams): 
     const id = p.slice('chat:'.length)
     const seq = Number(params?.get('suggest'))
     const mode = params?.get('mode') === 'keep' ? 'keep' : 'hide'
-    return seq > 0 ? { kind: 'chat', id, edit: true, suggest: { seq, mode } } : { kind: 'chat', id, edit: true }
+    if (seq > 0) return { kind: 'chat', id, edit: true, suggest: { seq, mode } }
+    return params?.get('section') === 'tabs' ? { kind: 'chat', id, edit: true, section: 'tabs' } : { kind: 'chat', id, edit: true }
   }
   if (p === 'global') return { kind: 'global' }
   if (p === 'timers') return { kind: 'global', section: 'timers' }

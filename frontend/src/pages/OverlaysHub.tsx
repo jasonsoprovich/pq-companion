@@ -120,6 +120,7 @@ export default function OverlaysHub(): React.ReactElement {
         next.delete('panel')
         next.delete('suggest')
         next.delete('mode')
+        next.delete('section')
         return next
       },
       { replace: true },

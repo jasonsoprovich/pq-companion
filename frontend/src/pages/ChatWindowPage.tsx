@@ -13,6 +13,9 @@
  *
  * In the tabs layout a tab row sits below the title bar (outside it, since
  * the title bar fades and is hidden in display-only mode); see useChatTabs.
+ * Right-click a tab to mute or unmute it, or to edit the tabs. Muting an
+ * automatic tab first turns the automatic tabs into custom ones, so there
+ * is something to save the mute on.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -28,8 +31,16 @@ import { useOverlayLock } from '../hooks/useOverlayLock'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
 import { CHAT_WINDOW_COLOR, fontPx, scaleForPx } from '../lib/chatWindow'
+import {
+  MORE_TAB,
+  hasCustomTabs,
+  isConvTab,
+  isCustomTab,
+  materializeTabs,
+  type ChatTab,
+} from '../lib/chatTabs'
 import { dismissChatPin } from '../services/api'
-import type { ChatLine } from '../types/chatWindow'
+import type { ChatAppearance, ChatLine } from '../types/chatWindow'
 
 const FONT_SAVE_MS = 500
 // Pins expire server-side too; this tick only hides them on time.
@@ -40,6 +51,12 @@ interface LineMenu {
   x: number
   y: number
   selection: string
+}
+
+interface TabMenu {
+  tab: ChatTab
+  x: number
+  y: number
 }
 
 export default function ChatWindowPage(): React.ReactElement {
@@ -99,16 +116,17 @@ export default function ChatWindowPage(): React.ReactElement {
   }, [win?.def.appearance.font_scale, fontOverride])
 
   const [menu, setMenu] = useState<LineMenu | null>(null)
+  const [tabMenu, setTabMenu] = useState<TabMenu | null>(null)
   useEffect(() => {
-    if (!menu) return
-    const close = (): void => setMenu(null)
+    if (!menu && !tabMenu) return
+    const close = (): void => { setMenu(null); setTabMenu(null) }
     window.addEventListener('mousedown', close)
     window.addEventListener('blur', close)
     return () => {
       window.removeEventListener('mousedown', close)
       window.removeEventListener('blur', close)
     }
-  }, [menu])
+  }, [menu, tabMenu])
 
   const interactive = rowsInteractive || !locked
   const opacity = win?.def.appearance.opacity ?? 0.85
@@ -120,7 +138,7 @@ export default function ChatWindowPage(): React.ReactElement {
   const menuItem = (label: string, run: () => void): React.ReactNode => (
     <button
       onMouseDown={(e) => e.stopPropagation()}
-      onClick={() => { run(); setMenu(null) }}
+      onClick={() => { run(); setMenu(null); setTabMenu(null) }}
       style={{
         display: 'block',
         width: '100%',
@@ -161,6 +179,35 @@ export default function ChatWindowPage(): React.ReactElement {
     persistKey: id || null,
   })
   appendRef.current = tabs.onAppend
+
+  // Mute or unmute a tab: a conversation in this window's local state, any
+  // other tab by saving the window (automatic tabs become custom first).
+  const toggleMute = (t: ChatTab): void => {
+    const quiet = !t.quiet
+    if (isConvTab(t.id)) {
+      tabs.setConvMuted(t.id, quiet)
+      return
+    }
+    if (!win) return
+    const a = win.def.appearance
+    let next: ChatAppearance
+    if (t.id === MORE_TAB) {
+      next = { ...a, more_quiet: quiet || undefined }
+    } else if (isCustomTab(t.id)) {
+      const id = t.id.slice('t:'.length)
+      next = { ...a, tabs: (a.tabs ?? []).map((d) => (d.id === id ? { ...d, quiet: quiet || undefined } : d)) }
+    } else {
+      if (hasCustomTabs(win.def)) return
+      const key = t.id.slice('ch:'.length)
+      const made = materializeTabs(win.def, win.state.lines)
+      next = {
+        ...a,
+        tabs: made.map((d) => (d.sources.length === 1 && d.sources[0] === key ? { ...d, quiet: quiet || undefined } : d)),
+      }
+    }
+    tabs.clearCount(t.id)
+    void cw.act(win.def.id, { action: 'appearance', appearance: next })
+  }
   const tabFontPx = Math.round(Math.max(10, Math.min(16, 11 * fontScale)))
   const pinCount = win?.state.pins.filter((p) => p.until > now).length ?? 0
 
@@ -258,6 +305,7 @@ export default function ChatWindowPage(): React.ReactElement {
                 onSelect={tabs.select}
                 onClose={tabs.close}
                 onCloseAllRead={tabs.closeAllRead}
+                onTabMenu={(tab, x, y) => { setMenu(null); setTabMenu({ tab, x, y }) }}
                 fontPx={tabFontPx}
                 interactive={mode !== 'display-only' || !locked}
                 interactionProps={headerInteractionProps}
@@ -299,6 +347,27 @@ export default function ChatWindowPage(): React.ReactElement {
           })}
           {menuItem('Hide lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=hide`))}
           {menuItem('Keep lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=keep`))}
+        </div>
+      )}
+
+      {tabMenu && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            left: Math.min(tabMenu.x, window.innerWidth - 170),
+            top: Math.min(tabMenu.y, window.innerHeight - 70),
+            zIndex: 30,
+            minWidth: 160,
+            padding: '3px 0',
+            borderRadius: 4,
+            border: '1px solid rgba(255,255,255,0.15)',
+            backgroundColor: 'rgba(24,24,28,0.97)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+          }}
+        >
+          {menuItem(tabMenu.tab.quiet ? 'Unmute notifications' : 'Mute notifications', () => toggleMute(tabMenu.tab))}
+          {menuItem('Edit tabs…', () => openEditor('&section=tabs'))}
         </div>
       )}
     </div>

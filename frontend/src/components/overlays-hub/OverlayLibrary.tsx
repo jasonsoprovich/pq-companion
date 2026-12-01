@@ -452,7 +452,11 @@ export default function OverlayLibrary({
   const [showNewChat, setShowNewChat] = useState(false)
   const [showChatImport, setShowChatImport] = useState(false)
   const [confirmDeleteChat, setConfirmDeleteChat] = useState<ChatWindow | null>(null)
-  const [chatEditing, setChatEditing] = useState<{ id: string; suggest?: { seq: number; mode: 'hide' | 'keep' } } | null>(null)
+  const [chatEditing, setChatEditing] = useState<{
+    id: string
+    suggest?: { seq: number; mode: 'hide' | 'keep' }
+    section?: 'tabs'
+  } | null>(null)
   const chatEditingWindow = chatWindows.windows.find((w) => w.def.id === chatEditing?.id)
   const setSelected = onSelect
   useAutoTour('overlays')
@@ -462,7 +466,7 @@ export default function OverlayLibrary({
   // and the selection is dropped.
   useEffect(() => {
     if (selected?.kind !== 'chat') return
-    setChatEditing({ id: selected.id, suggest: selected.suggest })
+    setChatEditing({ id: selected.id, suggest: selected.suggest, section: selected.section })
     onSelect(null)
   }, [selected, onSelect])
   const { config, setConfig, saveState } = useConfigDraft()
@@ -1224,6 +1228,7 @@ export default function OverlayLibrary({
           window={chatEditingWindow}
           nowMs={Date.now() + chatWindows.skewMs}
           suggest={chatEditing.suggest}
+          section={chatEditing.section}
           windowTab={chatWindowTab(chatEditingWindow)}
           onClose={() => setChatEditing(null)}
         />
