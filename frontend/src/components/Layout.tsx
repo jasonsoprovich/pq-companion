@@ -1,5 +1,5 @@
 import React, { lazy, useEffect, useState, Suspense } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import TitleBar from './TitleBar'
 import Sidebar from './Sidebar'
 import GlobalSearch from './GlobalSearch'
@@ -7,6 +7,7 @@ import UpdateNotification from './UpdateNotification'
 import BackfillProgressBar from './BackfillProgressBar'
 import ZealNotification from './ZealNotification'
 import ZealVersionWarning from './ZealVersionWarning'
+import { ErrorBoundary } from './ErrorBoundary'
 import { useFocusAnchor } from '../hooks/useFocusAnchor'
 import { HelpCircle } from 'lucide-react'
 
@@ -17,6 +18,7 @@ export default function Layout(): React.ReactElement {
   const [searchOpen, setSearchOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const nativeFrame = !!window.electron?.window.nativeFrame
+  const { pathname } = useLocation()
   useFocusAnchor()
 
   useEffect(() => {
@@ -70,7 +72,12 @@ export default function Layout(): React.ReactElement {
               </div>
             }
           >
-            <Outlet />
+            {/* A page that throws while rendering shows an inline error
+                instead of unmounting the whole window (a black screen).
+                Keyed by path so leaving the page clears it. */}
+            <ErrorBoundary key={pathname} label="This page">
+              <Outlet />
+            </ErrorBoundary>
           </Suspense>
         </main>
       </div>
