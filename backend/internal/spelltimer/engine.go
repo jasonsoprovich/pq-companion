@@ -1920,14 +1920,15 @@ func categoryMatchesGroup(cat Category, group string) bool {
 // chose, as opposed to a group/AE type that legitimately lands on several
 // people from a single cast. ST_Self (6) is excluded since self-casts are
 // already handled by the isSelfTarget branch before recentSelfCastMatches is
-// ever consulted.
+// ever consulted. ST_Pet (14) is excluded too: a pet spell (Burnout) lands on
+// the caster's own pet whoever they have targeted, usually the mob the pet is
+// fighting, so the cast-time target can't name its recipient.
 var singleTargetTypes = map[int]bool{
 	1:  true, // ST_TargetOptional
 	5:  true, // ST_Target
 	9:  true, // ST_Animal
 	10: true, // ST_Undead
 	11: true, // ST_Summoned
-	14: true, // ST_Pet
 	16: true, // ST_Plant
 	17: true, // ST_UberGiant
 	18: true, // ST_UberDragon
