@@ -407,8 +407,8 @@ const CUSTOM_OVERLAY_COLOR = '#a78bfa'
 
 function customOverlayBlurb(o: CustomOverlay): string {
   if (!o.def.enabled) return 'Rules paused.'
-  const w = o.def.widgets.length
-  const r = o.def.rules.length
+  const w = o.def.widgets?.length ?? 0
+  const r = o.def.rules?.length ?? 0
   return `${w} ${w === 1 ? 'widget' : 'widgets'} · ${r} ${r === 1 ? 'rule' : 'rules'}`
 }
 

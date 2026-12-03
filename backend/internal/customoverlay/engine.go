@@ -603,6 +603,10 @@ func snapshot(o *Overlay) Overlay {
 	if cp.State.Widgets == nil {
 		cp.State.Widgets = map[string]*WidgetState{}
 	}
+	// Rows saved before Validate kept rules non-nil hold "rules": null.
+	if cp.Def.Rules == nil {
+		cp.Def.Rules = []Rule{}
+	}
 	for i := range cp.Def.Widgets {
 		w := &cp.Def.Widgets[i]
 		if ws := cp.State.Widgets[w.ID]; ws != nil && w.Type == WidgetTable {

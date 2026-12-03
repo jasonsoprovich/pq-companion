@@ -75,7 +75,9 @@ func Validate(def OverlayDef) (OverlayDef, error) {
 	}
 
 	ruleIDs := make(map[string]bool, len(def.Rules))
-	def.Rules = append([]Rule(nil), def.Rules...)
+	// Non-nil even when empty: a nil slice encodes as "rules": null, which
+	// the hub's overlay cards read as an array.
+	def.Rules = append(make([]Rule, 0, len(def.Rules)), def.Rules...)
 	for i := range def.Rules {
 		r := &def.Rules[i]
 		if r.ID == "" {

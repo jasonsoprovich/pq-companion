@@ -1,6 +1,7 @@
 package customoverlay
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -544,5 +545,29 @@ func TestTemplatesValidateAndRun(t *testing.T) {
 	}
 	if res.Def == nil || res.Def.Rules[0].Pattern == "" {
 		t.Error("normalized def with generated pattern not returned")
+	}
+}
+
+// An overlay with no rules must encode "rules": [] — the hub's overlay cards
+// read rules.length, and null black-screened the Overlays tab.
+func TestNoRulesEncodesEmptyArray(t *testing.T) {
+	def, err := Validate(OverlayDef{
+		Name:    "Empty",
+		Enabled: true,
+		Widgets: []Widget{{ID: "c", Type: WidgetCounter}},
+	})
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	b, _ := json.Marshal(def)
+	if !strings.Contains(string(b), `"rules":[]`) {
+		t.Errorf("validated def = %s, want rules: []", b)
+	}
+
+	// A row saved by an older build still holds null; the snapshot fixes it.
+	def.Rules = nil
+	b, _ = json.Marshal(snapshot(&Overlay{Def: def}))
+	if !strings.Contains(string(b), `"rules":[]`) {
+		t.Errorf("snapshot = %s, want rules: []", b)
 	}
 }
