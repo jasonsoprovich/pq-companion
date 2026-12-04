@@ -17,6 +17,8 @@ import {
   type RaidComposition,
   type RaidRosterStatus,
 } from '../../lib/raidComposition'
+import { classColor } from '../../lib/raidColors'
+import { useDPSClassColors } from '../../hooks/useDPSClassColors'
 
 const RED = '#ef4444'
 
@@ -33,6 +35,8 @@ export default function RaidSummaryBody({
   const fg = win ? 'rgba(255,255,255,0.9)' : 'var(--color-foreground)'
   const muted = win ? 'rgba(255,255,255,0.4)' : 'var(--color-muted)'
   const cellBg = win ? 'rgba(255,255,255,0.05)' : 'var(--color-surface-2)'
+  // Class colors match the DPS meter's (Settings → DPS Class Colors).
+  const palette = useDPSClassColors()
 
   if (status !== 'in-raid') {
     return (
@@ -53,9 +57,11 @@ export default function RaidSummaryBody({
         )}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(58px, 1fr))', gap: 4 }}>
-        {CLASS_ORDER.map((c) => {
+        {CLASS_ORDER.map((c, i) => {
           const n = comp.counts.get(c) ?? 0
           const missingCritical = n === 0 && CRITICAL_CLASSES.has(c)
+          // CLASS_ORDER follows the game's class ids (warrior = 1).
+          const cc = classColor(palette, i + 1)
           return (
             <div
               key={c}
@@ -65,10 +71,11 @@ export default function RaidSummaryBody({
                 padding: '2px 6px', borderRadius: 4, fontSize: 11,
                 backgroundColor: missingCritical ? 'rgba(220,38,38,0.15)' : cellBg,
                 border: `1px solid ${missingCritical ? RED : 'transparent'}`,
+                borderLeft: `3px solid ${missingCritical ? RED : cc}`,
                 opacity: n === 0 && !missingCritical ? 0.45 : 1,
               }}
             >
-              <span style={{ color: missingCritical ? RED : muted, fontWeight: 600 }}>{CLASS_ABBR[c]}</span>
+              <span style={{ color: missingCritical ? RED : cc, fontWeight: 600 }}>{CLASS_ABBR[c]}</span>
               <span style={{ color: missingCritical ? RED : fg, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
             </div>
           )
