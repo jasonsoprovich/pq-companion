@@ -365,11 +365,13 @@ func (e *Engine) RunTest(req TestRequest) TestReport {
 	fc := newFireContext()
 	fc.bossCast.setKnown(compiledTriggers(cs))
 	prevTS := time.Now()
+	norm := logparser.NewChatNormalizer(character, "")
 	for _, raw := range splitTestLines(req.Lines) {
 		ts, msg, ok := logparser.ParseRawLine(raw)
 		if !ok {
 			ts, msg = prevTS, raw
 		}
+		msg = norm.Normalize(msg)
 		prevTS = ts
 
 		lr := TestLineResult{Line: raw}
@@ -496,6 +498,7 @@ func (rt *Tester) run(req TestRequest, stop <-chan struct{}) {
 	fc := newFireContext()
 	fc.bossCast.setKnown(compiledTriggers(cs))
 	var prevTS time.Time
+	norm := logparser.NewChatNormalizer(character, "")
 	for _, raw := range splitTestLines(req.Lines) {
 		select {
 		case <-stop:
@@ -504,8 +507,9 @@ func (rt *Tester) run(req TestRequest, stop <-chan struct{}) {
 		}
 
 		ts, msg, ok := logparser.ParseRawLine(raw)
+		msg = norm.Normalize(msg)
 		if !ok {
-			ts, msg = time.Now(), raw
+			ts, msg = time.Now(), norm.Normalize(raw)
 		} else if !prevTS.IsZero() {
 			wait := ts.Sub(prevTS)
 			if wait > testMaxGap {

@@ -221,6 +221,9 @@ func (r *Replayer) Stop() {
 func (r *Replayer) run(f *os.File, stop <-chan struct{}) {
 	defer f.Close()
 	defer r.finish()
+	// Reading from the start, the file's own "Channels:" lines fill in named
+	// channel slots, so no read-back.
+	norm := NewChatNormalizer(CharacterFromLogPath(f.Name()), "")
 
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 64*1024), replayScanBufSize)
@@ -235,7 +238,7 @@ func (r *Replayer) run(f *os.File, stop <-chan struct{}) {
 		default:
 		}
 
-		ts, msg, ok := ParseRawLine(scanner.Text())
+		ts, msg, ok := norm.ParseRawLine(scanner.Text())
 		if !ok {
 			continue
 		}
@@ -275,7 +278,7 @@ func (r *Replayer) run(f *os.File, stop <-chan struct{}) {
 		if r.lineHandler != nil {
 			r.lineHandler(dispatchTS, msg)
 		}
-		if ev, ok := ParseLine(scanner.Text()); ok {
+		if ev, ok := norm.ParseLine(scanner.Text()); ok {
 			ev.Timestamp = dispatchTS
 			r.handler(ev)
 		}

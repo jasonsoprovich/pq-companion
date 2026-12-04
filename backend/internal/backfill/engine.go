@@ -173,12 +173,13 @@ func scanPath(path string, handlers []active, onBytes func(n int64)) error {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	var n int64
+	norm := logparser.NewChatNormalizer(logparser.CharacterFromLogPath(path), "")
 	for sc.Scan() {
 		line := sc.Text()
 		n += int64(len(line)) + 1 // +1 approximates the stripped newline
-		ts, msg, ok := logparser.ParseRawLine(line)
+		ts, msg, ok := norm.ParseRawLine(line)
 		if ok {
-			if ev, ok := logparser.ParseLine(line); ok {
+			if ev, ok := norm.ParseLine(line); ok {
 				for _, a := range handlers {
 					a.h.HandleEvent(ev)
 				}

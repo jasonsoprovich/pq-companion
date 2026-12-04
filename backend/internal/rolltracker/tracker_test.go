@@ -531,3 +531,18 @@ func TestManualStopCancelsTimer(t *testing.T) {
 		t.Fatalf("manual Stop must cancel the pending auto-stop timer")
 	}
 }
+
+// Zeal's abbreviated chat logs a roll as one line that names the roller.
+func TestOneLineAbbreviatedRoll(t *testing.T) {
+	tr := newTrackerForTest()
+	base := time.Date(2026, 5, 10, 20, 25, 0, 0, time.Local)
+	tr.Handle(logparser.LogEvent{
+		Type:      logparser.EventRollResult,
+		Timestamp: base,
+		Data:      logparser.RollResultData{Min: 1, Max: 333, Value: 59, Roller: "Astrael"},
+	})
+	st := tr.State()
+	if len(st.Sessions) != 1 || len(st.Sessions[0].Rolls) != 1 || st.Sessions[0].Rolls[0].Roller != "Astrael" {
+		t.Fatalf("unexpected state: %+v", st.Sessions)
+	}
+}

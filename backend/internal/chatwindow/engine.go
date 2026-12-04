@@ -768,6 +768,7 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 	res := TestResult{Steps: []TestStep{}, Def: &v}
 	at := e.now()
 	kc := newKindClassifier()
+	norm := logparser.NewChatNormalizer(character, "")
 	for _, raw := range lines {
 		raw = strings.TrimSpace(raw)
 		if ts, _, ok := logparser.ParseRawLine(raw); ok {
@@ -775,7 +776,7 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 		} else {
 			at = at.Add(time.Second)
 		}
-		msg := strings.TrimSpace(logPrefixRe.ReplaceAllString(raw, ""))
+		msg := norm.Normalize(strings.TrimSpace(logPrefixRe.ReplaceAllString(raw, "")))
 		if msg == "" {
 			continue
 		}

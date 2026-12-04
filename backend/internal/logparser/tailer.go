@@ -74,6 +74,9 @@ type Tailer struct {
 	detectedCharacter string // last auto-detected character name (empty when manually configured)
 	paused            bool   // true while a log replay session owns the dispatch pipeline
 	seq               uint64 // last line sequence number handed out (see SetBatchHooks)
+	// norm turns Zeal abbreviated chat back into the game's wording for the
+	// current file (see ChatNormalizer).
+	norm *ChatNormalizer
 
 	// Batch hooks (SetBatchHooks); nil = disabled.
 	onBatchParsed func([]LogEvent)
@@ -346,6 +349,7 @@ func (t *Tailer) readLines(logPath string) ([]LogEvent, []rawLine) {
 	if logPath != t.filePath {
 		t.closeFile()
 		t.filePath = logPath
+		t.norm = NewChatNormalizerForLog(logPath)
 		t.remainder = nil
 		t.remainderStable = false
 	}
@@ -463,7 +467,7 @@ func (t *Tailer) flushStaleRemainder() ([]LogEvent, []rawLine) {
 	}
 
 	line := strings.TrimRight(string(t.remainder), "\r")
-	ts, msg, ok := ParseRawLine(line)
+	ts, msg, ok := t.norm.ParseRawLine(line)
 	if !ok {
 		return nil, nil // not a complete EQ line yet — keep waiting
 	}
@@ -479,7 +483,7 @@ func (t *Tailer) flushStaleRemainder() ([]LogEvent, []rawLine) {
 	t.seq++
 	raws := []rawLine{{ts: ts, msg: msg, seq: t.seq}}
 	var events []LogEvent
-	if ev, classified := ParseLine(line); classified {
+	if ev, classified := t.norm.ParseLine(line); classified {
 		ev.Seq = t.seq
 		events = append(events, ev)
 	}
@@ -520,11 +524,11 @@ func (t *Tailer) parseChunk(data []byte) ([]LogEvent, []rawLine) {
 
 		// Feed every line with a valid EQ timestamp to the raw handler (triggers).
 		t.seq++
-		if ts, msg, ok := ParseRawLine(line); ok {
+		if ts, msg, ok := t.norm.ParseRawLine(line); ok {
 			raws = append(raws, rawLine{ts: ts, msg: msg, seq: t.seq})
 		}
 
-		ev, ok := ParseLine(line)
+		ev, ok := t.norm.ParseLine(line)
 		if !ok {
 			continue
 		}

@@ -312,6 +312,9 @@ var (
 	// rolltracker for the correlation.
 	reRollAnnounce = regexp.MustCompile(`^\*\*A Magic Die is rolled by (.+?)\.$`)
 	reRollResult   = regexp.MustCompile(`^\*\*It could have been any number from (\d+) to (\d+), but this time it turned up a (\d+)\.$`)
+	// Zeal's abbreviated chat (logged when set to 2) folds both lines into
+	// one: "[1-100]: 57 rolled by Bob."
+	reRollAbbrev = regexp.MustCompile(`^\[(\d+)-(\d+)\]: (\d+) rolled by (.+?)\.$`)
 
 	// /who rows — EQ writes one per row, two main shapes:
 	//
@@ -520,6 +523,15 @@ func classifyMessage(msg string) (LogEvent, bool) {
 		return LogEvent{
 			Type: EventRollResult,
 			Data: RollResultData{Min: min, Max: max, Value: val},
+		}, true
+	}
+	if m := reRollAbbrev.FindStringSubmatch(msg); m != nil {
+		min, _ := strconv.Atoi(m[1])
+		max, _ := strconv.Atoi(m[2])
+		val, _ := strconv.Atoi(m[3])
+		return LogEvent{
+			Type: EventRollResult,
+			Data: RollResultData{Min: min, Max: max, Value: val, Roller: m[4]},
 		}, true
 	}
 

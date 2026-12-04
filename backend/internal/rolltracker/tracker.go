@@ -394,6 +394,10 @@ func (t *Tracker) Handle(ev logparser.LogEvent) {
 		if !ok {
 			return
 		}
+		if data.Roller != "" {
+			// Zeal's abbreviated one-line roll names the roller itself.
+			t.recordAnnounce(data.Roller, ev.Timestamp)
+		}
 		t.recordResult(data.Min, data.Max, data.Value, ev.Timestamp)
 	}
 }

@@ -468,6 +468,9 @@ type RollResultData struct {
 	Min   int `json:"min"`
 	Max   int `json:"max"`
 	Value int `json:"value"`
+	// Roller is set only on Zeal's abbreviated one-line roll
+	// ("[1-100]: 57 rolled by Bob."), which has no announce line.
+	Roller string `json:"roller,omitempty"`
 }
 
 // VerifiedPlayerData is the structured payload for EventVerifiedPlayer.
