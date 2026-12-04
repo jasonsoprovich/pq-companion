@@ -72,6 +72,9 @@ type reportState struct {
 	spawnLocs    map[string]bool
 	spawnLocFar  int // seen 50+ units from where it spawned: the case it's for
 	spawnLocSeen map[string]bool
+
+	// Item link ids in pipe chat text (chatlinks.go).
+	chat chatLinks
 }
 
 func newReportState() *reportState {
@@ -99,12 +102,16 @@ func (r *reportState) event(now time.Time, format string, args ...any) {
 
 // runReport records every envelope until the pipe closes or Ctrl+C, then
 // writes the report to outPath (and prints where it went).
-func runReport(ctx context.Context, conn io.Reader, outPath string) {
+func runReport(ctx context.Context, conn io.Reader, outPath, dbPath string) {
 	if outPath == "" {
 		outPath = "zealdump-report-" + time.Now().Format("20060102-150405") + ".txt"
 	}
 	fmt.Printf("recording everything Zeal sends. Play normally, then press Ctrl+C to write %s\n", outPath)
 	r := newReportState()
+	r.chat.db, r.chat.dbNote = openItemsDB(dbPath)
+	if r.chat.db != nil {
+		defer r.chat.db.Close()
+	}
 	dec := json.NewDecoder(conn)
 	lastDot := time.Now()
 	for ctx.Err() == nil {
@@ -144,6 +151,9 @@ func (r *reportState) add(env zealpipe.Envelope, now time.Time) {
 		r.selfName = env.Character
 	}
 	switch env.Type {
+	case zealpipe.MsgLog:
+		r.chat.add(env.Data, now, r.event)
+		return
 	case zealpipe.MsgPlayer:
 		p, err := zealpipe.DecodePlayer(env.Data)
 		if err != nil {
@@ -364,6 +374,10 @@ func (r *reportState) render(now time.Time) string {
 		parts[i] = fmt.Sprintf("type %d: %d", t, r.counts[zealpipe.PipeMessageType(t)])
 	}
 	w("messages: %s", strings.Join(parts, ", "))
+	w("")
+
+	// First, since it's what this round is testing.
+	r.chat.render(w, check)
 	w("")
 
 	w("ROSTER APPEARANCE (raid type 5, group type 6)")

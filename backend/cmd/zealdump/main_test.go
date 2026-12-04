@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jasonsoprovich/pq-companion/backend/internal/zealpipe"
 )
@@ -147,5 +148,17 @@ func TestFormatConsider(t *testing.T) {
 	got, ok := formatConsider(zealpipe.Envelope{Type: 9, Data: `{"spawn_id":1,"name":"a gnoll","faction":0}`})
 	if !ok || !strings.Contains(got, "UNUSABLE") {
 		t.Errorf("bad faction: %q, %v", got, ok)
+	}
+}
+
+func TestChatLinksSplitsIDsOnOneLine(t *testing.T) {
+	var c chatLinks
+	none := func(time.Time, string, ...any) {}
+	c.add(`{"type":2,"text":"You say, 'look 0013073Bone Chips and `+"\\u0012"+`0012694Bone Chips`+"\\u0012"+`'"}`, time.Now(), none)
+	if len(c.hits) != 2 || c.hits[0].id != 13073 || c.hits[1].id != 12694 {
+		t.Fatalf("hits = %+v", c.hits)
+	}
+	if c.hits[0].rest != "Bone Chips and " || c.hits[1].rest != "Bone Chips\u0012'" {
+		t.Errorf("rest = %q, %q", c.hits[0].rest, c.hits[1].rest)
 	}
 }

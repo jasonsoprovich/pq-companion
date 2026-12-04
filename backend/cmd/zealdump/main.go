@@ -18,6 +18,7 @@
 //	go run ./cmd/zealdump -spells    # one line per spell action (/pipespells)
 //	go run ./cmd/zealdump -chat      # chat text (type 0) that may carry item link ids (-raw: all chat)
 //	go run ./cmd/zealdump -report    # record everything; Ctrl+C writes a summary file
+//	                                 # (incl. item link ids in chat, checked against -db)
 //	go run ./cmd/zealdump -file cap  # replay a capture instead of dialing
 //
 // To keep a capture for later: go run ./cmd/zealdump -raw > capture.txt
@@ -82,6 +83,7 @@ func main() {
 	chatMode := flag.Bool("chat", false, "print chat text (type 0) that looks like it carries an item link id; with -raw, every chat line")
 	report := flag.Bool("report", false, "record everything while you play; on Ctrl+C write a test summary with the events behind it to a text file")
 	out := flag.String("out", "", "file for -report (default zealdump-report-<date>-<time>.txt in the current folder)")
+	dbPath := flag.String("db", "data/quarm.db", "quarm.db for -report's item link name check")
 	pipeName := flag.String("pipe", "", "pipe to read (default: first one discovered)")
 	fromFile := flag.String("file", "", "read a saved capture instead of dialing a pipe")
 	flag.Parse()
@@ -120,7 +122,7 @@ func main() {
 		return
 	}
 	if *report {
-		runReport(ctx, conn, *out)
+		runReport(ctx, conn, *out, *dbPath)
 		return
 	}
 	if *roster {
