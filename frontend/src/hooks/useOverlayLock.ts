@@ -21,7 +21,8 @@ const HOT = { 'data-overlay-hot': '' } as const
 
 // Dispatched on window for every cursor report while locked, so the chrome
 // fade can treat it like a mouse move (real moves don't reach a click-through
-// window).
+// window). A CustomEvent whose detail is the point in CSS px, or null when
+// the cursor left the window.
 export const OVERLAY_CURSOR_EVENT = 'pqc-overlay-cursor'
 
 
@@ -233,9 +234,10 @@ function useWindowOverlayLock(name: OverlayName): OverlayLockResult {
     const off = api.onCursor((pt) => {
       if (!pt) {
         apply(true)
+        window.dispatchEvent(new CustomEvent(OVERLAY_CURSOR_EVENT, { detail: null }))
         return
       }
-      window.dispatchEvent(new Event(OVERLAY_CURSOR_EVENT))
+      window.dispatchEvent(new CustomEvent(OVERLAY_CURSOR_EVENT, { detail: pt }))
       const el = document.elementFromPoint(pt.x, pt.y)
       apply(!el?.closest('[data-overlay-hot]'))
     })

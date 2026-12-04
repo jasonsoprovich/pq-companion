@@ -12,6 +12,18 @@ const POLL_INTERVAL = 3000
 // used when preferences.overlay_fade_delay_secs is unset (0/missing).
 const DEFAULT_FADE_DELAY_MS = 2500
 
+// The longest the chrome stays up past the delay while the cursor rests on a
+// title-bar control, in case a dropped mouseleave leaves us thinking it
+// still does.
+const CONTROL_HOLD_MS = 30000
+
+// Controls the fade must not pull out from under a still cursor.
+const CONTROL_SELECTOR = 'button, a, input, select, textarea'
+
+function isControl(el: Element | null): boolean {
+  return !!el?.closest(CONTROL_SELECTOR)
+}
+
 /**
  * Drives the optional "fade when inactive" overlay behaviour
  * (preferences.overlay_fade_enabled): a few seconds after the cursor leaves
@@ -40,6 +52,12 @@ const DEFAULT_FADE_DELAY_MS = 2500
  * responding to hover again). Absence of movement can't be "dropped", so the
  * countdown always eventually fires and the fade self-heals.
  *
+ * Except over a control: a cursor resting on a title-bar button (aiming at
+ * the small Clear button, say) is still using the overlay. Fading there set
+ * the header to pointer-events: none under a cursor that still showed the
+ * hand, so the click went nowhere. While the cursor sits on a control the
+ * countdown restarts instead, up to CONTROL_HOLD_MS.
+ *
  * `name` picks up the overlay's own override from
  * preferences.overlay_fade_modes ("on" / "off"), falling back to the global
  * toggle when unset — see resolveFadeEnabled.
@@ -65,6 +83,10 @@ function useWindowChromeFade(name: OverlayName, displayOnly: boolean): boolean {
   const [delayMs, setDelayMs] = useState(DEFAULT_FADE_DELAY_MS)
   const [chromeVisible, setChromeVisible] = useState(true)
   const fadeTimer = useRef<number | null>(null)
+  // Whether the cursor was last seen over a control, and since when the
+  // fade has been held off for it.
+  const overControl = useRef(false)
+  const holdSince = useRef<number | null>(null)
   // Read inside the movement handler (a stable listener) so live config
   // changes take effect without re-subscribing.
   const enabledRef = useRef(enabled)
@@ -88,10 +110,20 @@ function useWindowChromeFade(name: OverlayName, displayOnly: boolean): boolean {
 
   const scheduleFade = useCallback(() => {
     clearFade()
-    fadeTimer.current = window.setTimeout(() => {
+    const fire = (): void => {
       fadeTimer.current = null
+      if (overControl.current) {
+        const now = Date.now()
+        holdSince.current ??= now
+        if (now - holdSince.current < CONTROL_HOLD_MS) {
+          fadeTimer.current = window.setTimeout(fire, delayRef.current)
+          return
+        }
+      }
+      holdSince.current = null
       setChromeVisible(false)
-    }, delayRef.current)
+    }
+    fadeTimer.current = window.setTimeout(fire, delayRef.current)
   }, [clearFade])
 
   // Poll the config so a settings change is picked up live, mirroring
@@ -121,14 +153,28 @@ function useWindowChromeFade(name: OverlayName, displayOnly: boolean): boolean {
 
   useEffect(() => {
     // Any movement over the overlay = active: show chrome, restart countdown.
-    const onMove = (): void => {
+    const onMove = (e: Event): void => {
       if (!enabledRef.current || displayOnlyRef.current) return
+      if (e instanceof MouseEvent) {
+        overControl.current = isControl(e.target as Element | null)
+      } else {
+        const pt = (e as CustomEvent<{ x: number; y: number } | null>).detail
+        if (!pt) {
+          // The cursor left a locked window.
+          overControl.current = false
+          scheduleFade()
+          return
+        }
+        overControl.current = isControl(document.elementFromPoint(pt.x, pt.y))
+      }
+      if (!overControl.current) holdSince.current = null
       setChromeVisible(true)
       scheduleFade()
     }
     // A leave, when it does arrive, is a fast path to start the countdown; the
     // movement handler is the reliable backstop when it doesn't.
     const onLeave = (): void => {
+      overControl.current = false
       if (!enabledRef.current || displayOnlyRef.current) return
       scheduleFade()
     }
