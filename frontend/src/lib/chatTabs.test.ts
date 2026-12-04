@@ -11,6 +11,7 @@ import {
   customTabs,
   lineInTab,
   materializeTabs,
+  moreTabPossible,
   muteTab,
   resolveActive,
   selectTab,
@@ -305,5 +306,22 @@ describe('All chat in tabs preset', () => {
     expect(tabsOffered(d)).toBe(true)
     const tabs = baseTabs(d, [guild(), combat(), line('general')])
     expect(tabs.map((t) => t.label)).toEqual(['Social', 'Guild', 'Channels', 'Combat'])
+  })
+})
+
+describe('moreTabPossible', () => {
+  it('is false when an Other tab takes every leftover kind', () => {
+    const d = win({ channels: ['guild', 'shout'], other: true })
+    expect(moreTabPossible(d, [tab('g', 'G', ['guild']), tab('s', 'S', ['shout']), tab('o', 'O', ['other'])])).toBe(false)
+  })
+  it('is true when a source or kind has no tab', () => {
+    expect(moreTabPossible(social, social.appearance.tabs!)).toBe(true) // loot, misc
+    const d = win({ channels: ['guild', 'auction'] })
+    expect(moreTabPossible(d, [tab('g', 'G', ['guild'])])).toBe(true)
+  })
+  it('counts named:* for named channels and all_named', () => {
+    const d = win({ channels: ['general'], all_named: true })
+    expect(moreTabPossible(d, [tab('n', 'N', ['general'])])).toBe(true)
+    expect(moreTabPossible(d, [tab('n', 'N', ['named:*'])])).toBe(false)
   })
 })

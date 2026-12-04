@@ -34,6 +34,7 @@ import {
   MAX_TAB_NAME_LEN,
   customTabColor,
   materializeTabs,
+  moreTabPossible,
   newTabId,
   sourceOffered,
   tabSourceOptions,
@@ -238,7 +239,8 @@ export default function TabsEditor({
         <>
           <Hint>
             Drag to reorder. A line shows in every tab that has its channel. The bell turns a tab’s
-            glow and count on or off. Lines no tab has go in a “More” tab.
+            glow and count on or off. Lines no tab has go in a “More” tab, which shows up only when
+            your tabs leave something out.
           </Hint>
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
             <SortableContext items={tabs.map((t) => t.id)} strategy={verticalListSortingStrategy}>
@@ -269,14 +271,20 @@ export default function TabsEditor({
                 }}
               />
             )}
-            <label className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-foreground)' }}>
-              <input
-                type="checkbox"
-                checked={!!a.more_quiet}
-                onChange={(e) => setDraft({ ...draft, appearance: { ...a, more_quiet: e.target.checked || undefined } })}
-              />
-              Mute the “More” tab
-            </label>
+            {moreTabPossible(draft, tabs) && (
+              <label
+                className="flex items-center gap-1.5 text-xs"
+                style={{ color: 'var(--color-foreground)' }}
+                title="Lines none of your tabs take land in a “More” tab, which appears only when it has lines."
+              >
+                <input
+                  type="checkbox"
+                  checked={!!a.more_quiet}
+                  onChange={(e) => setDraft({ ...draft, appearance: { ...a, more_quiet: e.target.checked || undefined } })}
+                />
+                Mute the “More” tab (lines no tab takes)
+              </label>
+            )}
             <button
               onClick={() => setConfirmReset(true)}
               className="ml-auto text-[11px] underline"

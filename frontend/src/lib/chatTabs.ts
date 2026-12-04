@@ -153,6 +153,22 @@ export function customTabs(def: ChatWindowDef, lines: ChatLine[]): ChatTab[] {
   return tabs
 }
 
+// Whether custom tabs leave any of the window's sources uncovered, so a
+// More tab can appear. False when the tabs take everything (say an "Other"
+// tab holding every other line), which makes muting More meaningless.
+export function moreTabPossible(def: ChatWindowDef, tabs: ChatTabDef[]): boolean {
+  const has = new Set(tabs.flatMap((t) => t.sources))
+  const covered = (key: string): boolean => {
+    if (has.has(key)) return true
+    if (has.has(NAMED_WILDCARD) && isNamedChannel(key)) return true
+    const kind = otherKeyKind(key)
+    return !!kind && has.has('other')
+  }
+  if (def.sources.channels.some((k) => k !== 'other' && !covered(k))) return true
+  if (def.sources.all_named && !has.has(NAMED_WILDCARD)) return true
+  return otherKindsOf(def).some((k) => !covered(`other:${k}`))
+}
+
 // The window's tabs before any conversation.
 export function baseTabs(def: ChatWindowDef, lines: ChatLine[]): ChatTab[] {
   return hasCustomTabs(def) ? customTabs(def, lines) : channelTabs(def, lines)
