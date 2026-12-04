@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { ExternalLink, FlaskConical, Info, Trash2 } from 'lucide-react'
 import OverlayWindow from '../OverlayWindow'
 import ItemInfoView from './ItemInfoView'
+import CopyItemLinkButton from './CopyItemLinkButton'
 import ItemSearchModal from '../ItemSearchModal'
 import { useItemDisplay } from '../../hooks/useItemDisplay'
 import { useDeveloperMode } from '../../hooks/useDeveloperMode'
@@ -56,6 +57,9 @@ export default function ItemInfoPanel({
               >
                 <FlaskConical size={12} />
               </button>
+            )}
+            {display.item && (
+              <CopyItemLinkButton id={display.item.id} name={display.item.name} size={12} style={btn} />
             )}
             {display.shown && (
               <button

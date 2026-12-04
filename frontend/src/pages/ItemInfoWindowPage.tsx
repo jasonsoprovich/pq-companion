@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useRef } from 'react'
 import { Info, Trash2 } from 'lucide-react'
 import ItemInfoView from '../components/overlays/ItemInfoView'
+import CopyItemLinkButton from '../components/overlays/CopyItemLinkButton'
 import { useItemDisplay } from '../hooks/useItemDisplay'
 import { useItemInfoSettings } from '../hooks/useItemInfoSettings'
 import { AppNavigateContext } from '../hooks/useAppNavigate'
@@ -160,6 +161,9 @@ export default function ItemInfoWindowPage(): React.ReactElement {
         </div>
         <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <CollapseToggle collapsed={collapsed} onToggle={toggleCollapsed} summary={collapsedSummary} />
+          {display.item && (
+            <CopyItemLinkButton id={display.item.id} name={display.item.name} size={11} style={headerBtn} />
+          )}
           {hasItem && (
             <button
               onClick={() => { clearItemDisplay().catch(() => {}) }}
