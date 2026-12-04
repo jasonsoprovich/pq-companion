@@ -137,6 +137,15 @@ export function displayText(def: ChatWindowDef, l: ChatLine): string {
   return `${l.speaker}: ${l.message}`
 }
 
+// The other player on a chat line, for "Copy /tell": the speaker of an
+// incoming line, the recipient of a tell you sent. Null when there's no
+// other player (your own channel chat, other log lines).
+export function replyName(l: ChatLine): string | null {
+  if (l.channel === 'other') return null
+  if (l.direction === 'out') return l.channel === 'tell' && l.peer ? l.peer : null
+  return l.speaker || null
+}
+
 export function channelTag(key: string): string {
   if (isOtherKey(key)) return ''
   return CHAT_CHANNELS.find((c) => c.key === key)?.tag ?? capitalize(key)

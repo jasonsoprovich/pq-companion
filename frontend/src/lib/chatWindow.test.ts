@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatLine, ChatWindowDef } from '../types/chatWindow'
-import { channelColor, displayText, lineColor, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
+import { channelColor, displayText, lineColor, replyName, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
 
 function def(patch: Partial<ChatWindowDef['appearance']> = {}, sources: Partial<ChatWindowDef['sources']> = {}): ChatWindowDef {
   const d = presetDef('blank')
@@ -83,5 +83,14 @@ describe('displayText', () => {
     expect(displayText(d, out)).toBe('To Bob: hi')
     const other = line('other', { text: 'You have entered Qeynos.' })
     expect(displayText(d, other)).toBe(other.text)
+  })
+})
+
+describe('replyName', () => {
+  it('is the other player', () => {
+    expect(replyName(line('guild', { speaker: 'Xues' }))).toBe('Xues')
+    expect(replyName(line('tell', { direction: 'out', speaker: 'Me', peer: 'Bob' }))).toBe('Bob')
+    expect(replyName(line('guild', { direction: 'out', speaker: 'Me' }))).toBeNull()
+    expect(replyName(line('other', { text: 'x' }))).toBeNull()
   })
 })

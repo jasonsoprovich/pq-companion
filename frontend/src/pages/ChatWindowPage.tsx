@@ -8,8 +8,9 @@
  * (a big raid-callout window, a small tells window). Ctrl+scroll changes the
  * font size and saves it to the window.
  *
- * Right-click a line for Copy, Hide lines like this and Keep lines like this;
- * the last two open the editor in the main window with the suggested rule.
+ * Right-click a line for Copy, Copy /tell Name, Hide lines like this and
+ * Keep lines like this; the last two open the editor in the main window
+ * with the suggested rule.
  *
  * In the tabs layout a tab row sits below the title bar (outside it, since
  * the title bar fades and is hidden in display-only mode); see useChatTabs.
@@ -30,7 +31,7 @@ import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
-import { CHAT_WINDOW_COLOR, displayText, fontPx, scaleForPx } from '../lib/chatWindow'
+import { CHAT_WINDOW_COLOR, displayText, fontPx, replyName, scaleForPx } from '../lib/chatWindow'
 import {
   MORE_TAB,
   hasCustomTabs,
@@ -332,7 +333,7 @@ export default function ChatWindowPage(): React.ReactElement {
           style={{
             position: 'fixed',
             left: Math.min(menu.x, window.innerWidth - 170),
-            top: Math.min(menu.y, window.innerHeight - 90),
+            top: Math.min(menu.y, window.innerHeight - 115),
             zIndex: 10,
             minWidth: 160,
             padding: '3px 0',
@@ -345,6 +346,12 @@ export default function ChatWindowPage(): React.ReactElement {
           {menuItem(menu.selection ? 'Copy selection' : 'Copy line', () => {
             void navigator.clipboard?.writeText(menu.selection || (win ? displayText(win.def, menu.line) : menu.line.text))
           })}
+          {replyName(menu.line) &&
+            menuItem(`Copy /tell ${replyName(menu.line)}`, () => {
+              // The game can't be typed into from outside, so this goes on
+              // the clipboard to paste into the chat box.
+              void navigator.clipboard?.writeText(`/tell ${replyName(menu.line)} `)
+            })}
           {menuItem('Hide lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=hide`))}
           {menuItem('Keep lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=keep`))}
         </div>
