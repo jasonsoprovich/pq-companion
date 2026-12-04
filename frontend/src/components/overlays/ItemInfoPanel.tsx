@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Eraser, ExternalLink, FlaskConical, Info } from 'lucide-react'
+import { ExternalLink, FlaskConical, Info, Trash2 } from 'lucide-react'
 import OverlayWindow from '../OverlayWindow'
 import ItemInfoView from './ItemInfoView'
 import ItemSearchModal from '../ItemSearchModal'
@@ -63,7 +63,7 @@ export default function ItemInfoPanel({
                 title="Clear the item"
                 style={btn}
               >
-                <Eraser size={12} />
+                <Trash2 size={12} />
               </button>
             )}
             {window.electron?.overlay && (

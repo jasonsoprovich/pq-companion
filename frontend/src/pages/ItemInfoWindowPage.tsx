@@ -10,7 +10,7 @@
  * the window, so the overlay only takes space while it's useful.
  */
 import React, { useCallback, useEffect, useRef } from 'react'
-import { Eraser, Info } from 'lucide-react'
+import { Info, Trash2 } from 'lucide-react'
 import ItemInfoView from '../components/overlays/ItemInfoView'
 import { useItemDisplay } from '../hooks/useItemDisplay'
 import { useItemInfoSettings } from '../hooks/useItemInfoSettings'
@@ -166,7 +166,7 @@ export default function ItemInfoWindowPage(): React.ReactElement {
               style={headerBtn}
               title="Clear the item"
             >
-              <Eraser size={10} />
+              <Trash2 size={11} />
             </button>
           )}
           <OverlayLockButton locked={locked} onToggle={toggleLocked} />
