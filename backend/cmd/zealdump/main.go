@@ -16,6 +16,7 @@
 //	go run ./cmd/zealdump -considers # one line per consider event
 //	go run ./cmd/zealdump -roster    # raid/group members' appearance, on change
 //	go run ./cmd/zealdump -spells    # one line per spell action (/pipespells)
+//	go run ./cmd/zealdump -chat      # chat text (type 0) that may carry item link ids (-raw: all chat)
 //	go run ./cmd/zealdump -report    # record everything; Ctrl+C writes a summary file
 //	go run ./cmd/zealdump -file cap  # replay a capture instead of dialing
 //
@@ -35,6 +36,7 @@ import (
 	"math"
 	"os"
 	"os/signal"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -77,6 +79,7 @@ func main() {
 	considers := flag.Bool("considers", false, "print one line per consider event (Zeal PR #282, type 10; 7 or 9 on test builds) instead of target changes")
 	roster := flag.Bool("roster", false, "print each raid/group member's appearance when it first appears or changes (proposed Zeal PR), and who is missing it")
 	spells := flag.Bool("spells", false, "print one line per spell action (type 9, Zeal #281; 10 on combined test builds), with a per-second rate")
+	chatMode := flag.Bool("chat", false, "print chat text (type 0) that looks like it carries an item link id; with -raw, every chat line")
 	report := flag.Bool("report", false, "record everything while you play; on Ctrl+C write a test summary with the events behind it to a text file")
 	out := flag.String("out", "", "file for -report (default zealdump-report-<date>-<time>.txt in the current folder)")
 	pipeName := flag.String("pipe", "", "pipe to read (default: first one discovered)")
@@ -110,6 +113,10 @@ func main() {
 	}
 	if *considers {
 		runConsiders(ctx, conn)
+		return
+	}
+	if *chatMode {
+		runChat(ctx, conn, *raw)
 		return
 	}
 	if *report {
@@ -203,6 +210,52 @@ func formatRosterEntry(e rosterEntry) string {
 	return fmt.Sprintf("%s: race=%d gender=%d texture=%d size=%.1f face=%d hair=%d/%d beard=%d/%d equipment=%v colors=%v",
 		e.name, a.Race, a.Gender, a.Texture, a.Size, a.Face, a.HairStyle, a.HairColor,
 		a.BeardStyle, a.BeardColor, a.Equipment, colors)
+}
+
+// chatLink matches what an item link should leave in Zeal's pipe chat text.
+// In the game's string a link is 0x12, one digit, a 6-digit item id, the
+// name, 0x12; Zeal's pipe drops non-printable bytes, so the markers go and
+// the 7 digits stay glued to the name: "...'0013073Bone Chips for sale'".
+var chatLink = regexp.MustCompile(`(\d)(\d{6})([A-Z][^']*)`)
+
+// runChat prints chat text from the pipe (type 0, {"type":color,"text":…})
+// that looks like it carries an item link id, to check that ids survive
+// before PQC builds clickable item links on them. raw prints every line.
+func runChat(ctx context.Context, conn io.Reader, raw bool) {
+	fmt.Println("waiting for chat (type 0). Link an item in /say, a tell or guild chat. Ctrl+C to stop.")
+	total, hits := 0, 0
+	dec := json.NewDecoder(conn)
+	for ctx.Err() == nil {
+		var env zealpipe.Envelope
+		if err := dec.Decode(&env); err != nil {
+			if !errors.Is(err, io.EOF) && ctx.Err() == nil {
+				fmt.Fprintf(os.Stderr, "\nread ended: %v\n", err)
+			}
+			break
+		}
+		if env.Type != zealpipe.MsgLog {
+			continue
+		}
+		var m struct {
+			Type int    `json:"type"`
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal([]byte(env.Data), &m); err != nil {
+			fmt.Printf("undecodable type 0 payload: %q\n", env.Data)
+			continue
+		}
+		total++
+		found := chatLink.FindAllStringSubmatch(m.Text, -1)
+		if len(found) == 0 && !raw {
+			continue
+		}
+		fmt.Printf("%s color=%d %q\n", time.Now().Format("15:04:05"), m.Type, m.Text)
+		for _, f := range found {
+			hits++
+			fmt.Printf("    LINK? flag=%s item_id=%s then %q\n", f[1], strings.TrimLeft(f[2], "0"), f[3])
+		}
+	}
+	fmt.Printf("\n%d chat lines, %d possible links\n", total, hits)
 }
 
 // runSpells prints one line per spell action and, every 10 seconds, how many
