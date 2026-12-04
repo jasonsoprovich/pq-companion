@@ -131,6 +131,10 @@ type Appearance struct {
 	// SelfColor colors your own lines: "" = the default (white),
 	// SelfColorNone = the channel color, or a #rrggbb color.
 	SelfColor string `json:"self_color,omitempty"`
+	// Abbreviated shows chat as "Name: message" instead of the game's
+	// "Name tells the guild, 'message'" (like Zeal's abbreviated chat).
+	// Display only: rules still match the full line.
+	Abbreviated bool `json:"abbreviated,omitempty"`
 	// Layout is LayoutCombined ("" means the same) or LayoutTabs.
 	Layout string `json:"layout,omitempty"`
 	// TellTabs gives each tell conversation its own tab (tabs layout only),

@@ -30,7 +30,7 @@ import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
-import { CHAT_WINDOW_COLOR, fontPx, scaleForPx } from '../lib/chatWindow'
+import { CHAT_WINDOW_COLOR, displayText, fontPx, scaleForPx } from '../lib/chatWindow'
 import {
   MORE_TAB,
   hasCustomTabs,
@@ -343,7 +343,7 @@ export default function ChatWindowPage(): React.ReactElement {
           }}
         >
           {menuItem(menu.selection ? 'Copy selection' : 'Copy line', () => {
-            void navigator.clipboard?.writeText(menu.selection || menu.line.text)
+            void navigator.clipboard?.writeText(menu.selection || (win ? displayText(win.def, menu.line) : menu.line.text))
           })}
           {menuItem('Hide lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=hide`))}
           {menuItem('Keep lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=keep`))}

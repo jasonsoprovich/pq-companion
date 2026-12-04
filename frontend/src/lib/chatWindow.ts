@@ -128,6 +128,15 @@ export function channelLabel(key: string): string {
   return CHAT_CHANNELS.find((c) => c.key === key)?.label ?? capitalize(key)
 }
 
+// The text a window shows for a line: the full log text, or with
+// abbreviated chat on, "Name: message" ("To Name: message" for a tell you
+// sent). Other lines always show in full.
+export function displayText(def: ChatWindowDef, l: ChatLine): string {
+  if (!def.appearance.abbreviated || l.channel === 'other' || !l.speaker || l.message == null) return l.text
+  if (l.channel === 'tell' && l.direction === 'out') return `To ${l.peer || '?'}: ${l.message}`
+  return `${l.speaker}: ${l.message}`
+}
+
 export function channelTag(key: string): string {
   if (isOtherKey(key)) return ''
   return CHAT_CHANNELS.find((c) => c.key === key)?.tag ?? capitalize(key)

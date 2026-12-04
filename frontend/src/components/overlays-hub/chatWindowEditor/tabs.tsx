@@ -441,7 +441,17 @@ export function AppearanceTab({
         <div className="flex gap-4">
           <Check checked={a.show_timestamps} onChange={(v) => setA({ show_timestamps: v })} label="Show times" />
           <Check checked={a.show_channel} onChange={(v) => setA({ show_channel: v })} label="Show channel tags" />
+          <Check
+            checked={!!a.abbreviated}
+            onChange={(v) => setA({ abbreviated: v || undefined })}
+            label="Abbreviated chat"
+          />
         </div>
+        <Hint>
+          Abbreviated chat shows “Xues: 53 cleric lfg” instead of “Xues tells the guild, ‘53 cleric
+          lfg’”, like Zeal’s abbreviated chat. Turn on channel tags to keep the channel. Rules still
+          match the full line.
+        </Hint>
       </Box>
       <Box>
         <span className="text-xs font-semibold" style={{ color: 'var(--color-foreground)' }}>Layout</span>

@@ -44,6 +44,9 @@ export interface ChatAppearance {
   channel_colors?: Record<string, string>
   // Your own lines: omitted = white, 'none' = the channel color, or a hex.
   self_color?: string
+  // "Name: message" instead of "Name tells the guild, 'message'". Display
+  // only; rules still match the full line.
+  abbreviated?: boolean
   // Omitted = 'combined'.
   layout?: ChatLayout
   tell_tabs?: boolean

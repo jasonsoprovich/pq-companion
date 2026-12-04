@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatLine, ChatWindowDef } from '../types/chatWindow'
-import { channelColor, lineColor, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
+import { channelColor, displayText, lineColor, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
 
 function def(patch: Partial<ChatWindowDef['appearance']> = {}, sources: Partial<ChatWindowDef['sources']> = {}): ChatWindowDef {
   const d = presetDef('blank')
@@ -68,5 +68,20 @@ describe('trimBuckets', () => {
   it('returns the same array when nothing goes', () => {
     const ls = mk('coc')
     expect(trimBuckets(ls, 5)).toBe(ls)
+  })
+})
+
+describe('displayText', () => {
+  const g = line('guild', { speaker: 'Xues', message: '53 cleric lfg', text: "Xues tells the guild, '53 cleric lfg'" })
+  it('is the full text unless abbreviated', () => {
+    expect(displayText(def(), g)).toBe(g.text)
+  })
+  it('abbreviates chat as Name: message', () => {
+    const d = def({ abbreviated: true })
+    expect(displayText(d, g)).toBe('Xues: 53 cleric lfg')
+    const out = line('tell', { direction: 'out', speaker: 'Me', peer: 'Bob', message: 'hi', text: "You told Bob, 'hi'" })
+    expect(displayText(d, out)).toBe('To Bob: hi')
+    const other = line('other', { text: 'You have entered Qeynos.' })
+    expect(displayText(d, other)).toBe(other.text)
   })
 })

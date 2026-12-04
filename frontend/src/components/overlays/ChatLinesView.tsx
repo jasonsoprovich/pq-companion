@@ -13,7 +13,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, Pin, X } from 'lucide-react'
 import type { ChatLine, ChatPin, ChatWindowDef } from '../../types/chatWindow'
-import { channelTag, formatTime, lineColor, tagColor } from '../../lib/chatWindow'
+import { channelTag, displayText, formatTime, lineColor, tagColor } from '../../lib/chatWindow'
 
 const BOTTOM_SLACK_PX = 24
 const BASE_FONT_PX = 12
@@ -99,7 +99,7 @@ export default function ChatLinesView({
         {tag && (
           <span style={{ color: tagColor(def, l), opacity: 0.7, marginRight: 5, fontWeight: 600 }}>[{tag}]</span>
         )}
-        <span style={{ color, fontWeight: l.color || pinned ? 600 : undefined }}>{l.text}</span>
+        <span style={{ color, fontWeight: l.color || pinned ? 600 : undefined }}>{displayText(def, l)}</span>
       </>
     )
   }
