@@ -59,7 +59,7 @@ let nextId = 1
 /** The pinned position of an alert's first overlay_text action, or undefined
  *  when the trigger has none (the common case — pack and imported triggers
  *  never carry one, so they stack at the global default position instead).
- *  Must resolve `position` exactly the way AlertCard does. */
+ *  Reads the same action AlertCard takes its text and style from. */
 function alertPinnedPosition(entry: AlertEntry): { x: number; y: number } | undefined {
   return entry.event.actions.find((a) => a.type === 'overlay_text')?.position ?? undefined
 }
@@ -67,9 +67,13 @@ function alertPinnedPosition(entry: AlertEntry): { x: number; y: number } | unde
 function AlertCard({
   entry,
   styleDefaults,
+  pinned = false,
 }: {
   entry: AlertEntry
   styleDefaults: OverlayTextStyleDefaults | null
+  // Pinned stacks drop the padding so the text's corner stays on the exact
+  // point the user dragged the test card to.
+  pinned?: boolean
 }): React.ReactElement {
   const [opacity, setOpacity] = useState(1)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -93,32 +97,20 @@ function AlertCard({
   const overlayAction = entry.event.actions.find((a) => a.type === 'overlay_text')
   const text = overlayAction?.text || entry.event.trigger_name
   const { color, glowColor, fontFamily, fontSize, align } = resolveOverlayTextStyle(overlayAction, styleDefaults)
-  const position = overlayAction?.position
 
   // Live trigger alerts render as text-only — no card background or border —
   // so they don't block the gameplay view. A dark text shadow gives enough
   // contrast against any background. The dashed border / hint text only
-  // belong to the test card during a positioning session.
-  //
-  // Pinned alerts are clamped onto the current overlay window (one monitor). A
-  // position saved under the old desktop-spanning overlay — or on a monitor
-  // since deselected/unplugged — could otherwise render the text off-screen.
-  // The margins keep at least the start of the text reachable.
+  // belong to the test card during a positioning session. Placement is the
+  // parent stack's job (pinned or default), so a burst cascades downward.
   return (
     <div
       style={{
         transition: 'opacity 0.5s ease',
         opacity,
         pointerEvents: 'none',
-        ...(position
-          ? {
-              position: 'fixed',
-              left: Math.min(Math.max(0, position.x), Math.max(0, window.innerWidth - 40)),
-              top: Math.min(Math.max(0, position.y), Math.max(0, window.innerHeight - 24)),
-              transform: overlayAnchorTransform(align),
-              zIndex: 10,
-            }
-          : { padding: '4px 8px', alignSelf: overlayAlignItems(align) }),
+        padding: pinned ? 0 : '4px 8px',
+        alignSelf: overlayAlignItems(align),
       }}
     >
       <div
@@ -620,10 +612,24 @@ export default function TriggerOverlayWindowPage(): React.ReactElement {
   const defaultAlign = resolveOverlayTextStyle(null, styleDefaults).align
 
   // Alerts with a pinned per-trigger position are positioned against the
-  // viewport and must not live inside the stack container (see the comment on
-  // the render below). Everything else stacks.
-  const pinnedAlerts = alerts.filter((a) => alertPinnedPosition(a) !== undefined)
-  const stackAlerts = alerts.filter((a) => alertPinnedPosition(a) === undefined)
+  // viewport and must not live inside the default stack container (see the
+  // comment on the render below). Pinned alerts sharing a point form their
+  // own stack there, so a burst (a double backstab, two triggers pinned to
+  // the same spot) cascades downward instead of drawing on top of itself.
+  // `alerts` is newest-first, so each group is too.
+  const pinnedGroups = new Map<string, { pos: { x: number; y: number }; entries: AlertEntry[] }>()
+  const stackAlerts: AlertEntry[] = []
+  for (const a of alerts) {
+    const pos = alertPinnedPosition(a)
+    if (!pos) {
+      stackAlerts.push(a)
+      continue
+    }
+    const key = `${pos.x},${pos.y}`
+    const g = pinnedGroups.get(key)
+    if (g) g.entries.push(a)
+    else pinnedGroups.set(key, { pos, entries: [a] })
+  }
 
   // The trigger overlay is fully invisible and click-through. The only thing
   // it ever shows is real-fire alerts (text-only, pointer-events:none) and,
@@ -646,10 +652,44 @@ export default function TriggerOverlayWindowPage(): React.ReactElement {
           rendered OUTSIDE the stack container on purpose: the container may
           carry a CSS transform (the default-position anchor below), and a
           transformed ancestor becomes the containing block for fixed-position
-          descendants, which would silently offset every pinned alert. */}
-      {pinnedAlerts.map((entry) => (
-        <AlertCard key={entry.id} entry={entry} styleDefaults={styleDefaults} />
-      ))}
+          descendants, which would silently offset every pinned alert.
+
+          Each group is clamped onto the current overlay window (one
+          monitor): a position saved under the old desktop-spanning overlay
+          — or on a monitor since unplugged — could otherwise render the
+          text off-screen. The margins keep the start of the text reachable.
+          The anchor transform follows the newest alert's alignment, so a
+          lone pinned alert sits exactly where it always has. */}
+      {[...pinnedGroups.entries()].map(([key, { pos, entries }]) => {
+        const newest = entries[0].event.actions.find((x) => x.type === 'overlay_text')
+        const align = resolveOverlayTextStyle(newest, styleDefaults).align
+        return (
+          <div
+            key={key}
+            style={{
+              position: 'fixed',
+              left: Math.min(Math.max(0, pos.x), Math.max(0, window.innerWidth - 40)),
+              top: Math.min(Math.max(0, pos.y), Math.max(0, window.innerHeight - 24)),
+              transform: overlayAnchorTransform(align),
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: overlayAlignItems(align),
+              gap: 6,
+              zIndex: 10,
+              pointerEvents: 'none',
+            }}
+          >
+            {entries.map((entry) => (
+              <AlertCard
+                key={entry.id}
+                entry={entry}
+                styleDefaults={styleDefaults}
+                pinned
+              />
+            ))}
+          </div>
+        )
+      })}
       <div
         style={
           defaultPos
