@@ -9,6 +9,28 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.4 — 2026-12-07
+
+Item links in Chat Windows are now clickable with Zeal and open the item in the Item Info overlay. Chat windows also get an abbreviated mode and a Copy /tell option, and built-in kill counter callouts stay quiet unless you're using the Kill Counters overlay.
+
+### Highlights
+- **Clickable item links in chat** — with Zeal running, item links in Chat Windows show as links (loot messages, guild, raid, channels, tells). Clicking one shows the item in the Item Info overlay without pulling focus from the game. The link is exact (the item id comes from Zeal), so items with the same name never get mixed up. Without Zeal, item names stay plain text. Each window has an **Item links** switch to turn them off.
+- **Copy item link on click** — an optional per-window setting (off by default): clicking a link also copies the in-game link, ready to paste into chat with Ctrl+V (Zeal). Right-click a linked line for Show item and Copy item link.
+- **Copy an item's link from Item Info** — a new header button copies the shown item's in-game link to paste into a tell or chat.
+- **Abbreviated chat** — a per-window option shows "Xues: 53 cleric lfg" instead of "Xues tells the guild, '53 cleric lfg'", like Zeal's abbreviated chat. Rules still match the full line.
+- **Copy /tell Name** — right-click a chat line to copy "/tell Name " for a quick reply.
+- **Raid Readiness class colors** — the class counters use the same class colors as the DPS meter.
+
+### Fixes
+- **Kill counter callouts for people not using them** — built-in event counters (the Plane of Earth rings) called out milestones on the Trigger Alerts overlay for everyone in the zone, even with the raid packs off and the Kill Counters overlay closed. They now only call out while the Kill Counters overlay is open. The new Milestone alerts setting on the Kill Tracker page can make them always or never call out instead. Counters you made yourself still alert as you set them.
+- **Zeal abbreviated chat in the log** — with Zeal set to write abbreviated chat to the log ("[G] [Xues]: msg"), chat history, chat windows, triggers and the roll tracker missed those lines. They're read correctly now, including one-line /random results.
+- **Pinned alerts overlapping** — trigger alerts pinned to the same spot (say, a double backstab) drew on top of each other. They now stack there, newest on top.
+- **Pet buff timers dropped** — with Zeal connected and Cast by me on, a pet buff like Burnout lost its timer when you had a mob targeted. Pet buffs now track whoever is targeted.
+- **Hard to click overlay buttons with fade on** — the title bar could fade out under a resting cursor, so clicks on its buttons (like the chat window's trash can) went nowhere while the cursor still showed a hand. Buttons stay clickable while the cursor is over them.
+- **"Mute the More tab" only when it can matter** — the option now shows only when your tabs leave lines for the More tab, with clearer wording.
+- **Item Info clear button** — uses the same trash icon as the other overlays.
+- **Black screen on the Overlays tab** — a custom overlay saved with no rules blanked the main window. Fixed, and any page that hits an error now shows the error instead of a black window.
+
 ## v1.0.3 — 2026-12-01
 
 Chat Windows get tabs you build yourself, with other log lines split into System, Combat, Spells and Loot. Built-in Plane of Earth kill counters run on their own, gear upgrades show on loot and item pages, and Raid Readiness opens on a raid composition summary.
