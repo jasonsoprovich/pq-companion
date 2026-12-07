@@ -2543,6 +2543,23 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.4 — Clickable chat item links, abbreviated chat, quiet kill counters
+
+- **Chat Windows: item links** — with Zeal, item links in chat are exact
+  (ids from Zeal's pipe chat, paired with the log line) and clickable:
+  a click shows the item in the Item Info overlay without taking focus.
+  Per window: an Item links switch, and Copy item link on click. A
+  linked line's menu adds Show / Copy link.
+- **Item Info: copy link** — a header button copies the item's in-game
+  link to paste with Ctrl+V (Zeal).
+- **Chat Windows: abbreviated chat and Copy /tell** — "Name: message"
+  display, and right-click to copy "/tell Name ".
+- **Kill counter callouts** — built-in counters only call out while the
+  Kill Counters overlay is open (Milestone alerts setting: overlay open,
+  always, off).
+- **Zeal abbreviated chat in the log** is read like normal chat.
+- **Raid Readiness** class counters use the DPS meter class colors.
+
 ## v1.0.3 — Custom chat tabs, sorted other lines, self-running kill counters
 
 - **Chat Windows: custom tabs** — tabs hold any mix of channels, named
