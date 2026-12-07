@@ -139,6 +139,9 @@ type Appearance struct {
 	// "Name tells the guild, 'message'" (like Zeal's abbreviated chat).
 	// Display only: rules still match the full line.
 	Abbreviated bool `json:"abbreviated,omitempty"`
+	// CopyLinkOnClick also copies an item link's in-game code when it is
+	// clicked (the click always shows the item in Item Info).
+	CopyLinkOnClick bool `json:"copy_link_on_click,omitempty"`
 	// Layout is LayoutCombined ("" means the same) or LayoutTabs.
 	Layout string `json:"layout,omitempty"`
 	// TellTabs gives each tell conversation its own tab (tabs layout only),

@@ -55,6 +55,8 @@ export interface ChatAppearance {
   tabs?: ChatTabDef[]
   // Mutes the "More" tab custom tabs grow for lines in none of them.
   more_quiet?: boolean
+  // Clicking an item link also copies its in-game link code.
+  copy_link_on_click?: boolean
 }
 
 export type ChatLayout = 'combined' | 'tabs'
@@ -85,6 +87,15 @@ export interface ChatLine {
   message?: string
   text: string
   color?: string
+  // Item links from Zeal's pipe chat. start is a UTF-16 offset into message
+  // for chat lines, into text for other lines.
+  links?: ChatItemLink[]
+}
+
+export interface ChatItemLink {
+  item_id: number
+  name: string
+  start: number
 }
 
 export interface ChatPin {

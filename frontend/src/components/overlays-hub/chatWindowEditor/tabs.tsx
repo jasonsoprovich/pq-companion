@@ -446,11 +446,21 @@ export function AppearanceTab({
             onChange={(v) => setA({ abbreviated: v || undefined })}
             label="Abbreviated chat"
           />
+          <Check
+            checked={!!a.copy_link_on_click}
+            onChange={(v) => setA({ copy_link_on_click: v || undefined })}
+            label="Copy item link on click"
+          />
         </div>
         <Hint>
           Abbreviated chat shows “Xues: 53 cleric lfg” instead of “Xues tells the guild, ‘53 cleric
           lfg’”, like Zeal’s abbreviated chat. Turn on channel tags to keep the channel. Rules still
           match the full line.
+        </Hint>
+        <Hint>
+          With Zeal running, item links in chat are clickable and show the item in the Item Info
+          overlay. Copy item link on click also copies the link, ready to paste into chat with
+          Ctrl+V.
         </Hint>
       </Box>
       <Box>

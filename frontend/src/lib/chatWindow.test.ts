@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatLine, ChatWindowDef } from '../types/chatWindow'
-import { channelColor, displayText, lineColor, replyName, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
+import { channelColor, displayText, lineColor, lineSegments, replyName, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
 
 function def(patch: Partial<ChatWindowDef['appearance']> = {}, sources: Partial<ChatWindowDef['sources']> = {}): ChatWindowDef {
   const d = presetDef('blank')
@@ -92,5 +92,32 @@ describe('replyName', () => {
     expect(replyName(line('tell', { direction: 'out', speaker: 'Me', peer: 'Bob' }))).toBe('Bob')
     expect(replyName(line('guild', { direction: 'out', speaker: 'Me' }))).toBeNull()
     expect(replyName(line('other', { text: 'x' }))).toBeNull()
+  })
+})
+
+describe('lineSegments', () => {
+  const guild = line('guild', {
+    speaker: 'Bob', message: '😀 Peridot and Diamond',
+    text: "Bob tells the guild, '😀 Peridot and Diamond'",
+    links: [{ item_id: 2, name: 'Diamond', start: 15 }, { item_id: 1, name: 'Peridot', start: 3 }],
+  })
+  const segs = (d: ChatWindowDef, l: ChatLine) =>
+    lineSegments(d, l).map((s) => (s.link ? `[${s.text}#${s.link.item_id}]` : s.text)).join('')
+
+  it('places links in the full text', () => {
+    expect(segs(def(), guild)).toBe("Bob tells the guild, '😀 [Peridot#1] and [Diamond#2]'")
+  })
+  it('places links in abbreviated text', () => {
+    expect(segs(def({ abbreviated: true }), guild)).toBe('Bob: 😀 [Peridot#1] and [Diamond#2]')
+  })
+  it('places links in other lines', () => {
+    const loot = line('other', {
+      text: '--Bob has looted a Diamond.--', links: [{ item_id: 2, name: 'Diamond', start: 19 }],
+    })
+    expect(segs(def(), loot)).toBe('--Bob has looted a [Diamond#2].--')
+  })
+  it('leaves a link that misses its name as text', () => {
+    const bad = { ...guild, links: [{ item_id: 9, name: 'Diamond', start: 40 }, { item_id: 1, name: 'Ruby', start: 3 }] }
+    expect(segs(def(), bad)).toBe(guild.text)
   })
 })

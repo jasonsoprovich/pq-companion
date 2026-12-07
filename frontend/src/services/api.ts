@@ -281,6 +281,11 @@ export function clearItemDisplay(): Promise<void> {
   return post<void>('/api/item-display/clear')
 }
 
+// Shows an item in the Item Info overlay (a chat window item link click).
+export function showItemDisplay(itemId: number): Promise<ItemDisplayShown> {
+  return post<ItemDisplayShown>('/api/item-display/show', { item_id: itemId })
+}
+
 export function simulateItemDisplay(itemId: number): Promise<ItemDisplayShown> {
   return post<ItemDisplayShown>('/api/item-display/simulate', { item_id: itemId })
 }

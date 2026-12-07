@@ -86,10 +86,16 @@ const OVERLAY_DEFAULT_LOCKED_MODE: Partial<Record<OverlayName, LockedMode>> = {
 
 // The Item Info overlay runs on a proposed Zeal item pipe message that no
 // released Zeal sends yet, so it's offered only once the backend has seen one
-// (zeal_item_display_seen) — or in Developer Mode, to build it against the
-// simulate endpoint. Until then it's absent from Settings and the dashboard.
-export function itemInfoOffered(prefs: { zeal_item_display_seen?: boolean; developer_mode?: boolean }): boolean {
-  return Boolean(prefs.zeal_item_display_seen || prefs.developer_mode)
+// (zeal_item_display_seen), or once Zeal's pipe chat carried an item link,
+// since chat window links open it (zeal_chat_links_seen) — or in Developer
+// Mode, to build it against the simulate endpoint. Until then it's absent
+// from Settings and the dashboard.
+export function itemInfoOffered(prefs: {
+  zeal_item_display_seen?: boolean
+  zeal_chat_links_seen?: boolean
+  developer_mode?: boolean
+}): boolean {
+  return Boolean(prefs.zeal_item_display_seen || prefs.zeal_chat_links_seen || prefs.developer_mode)
 }
 
 export const OVERLAY_DEFS: { name: OverlayName; label: string }[] = [

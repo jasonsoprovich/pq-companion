@@ -475,6 +475,8 @@ export interface Preferences {
   // (a proposed Zeal message, not yet released). Reveals the Item Info
   // overlay; never edited by the user.
   zeal_item_display_seen?: boolean
+  // Set by the backend once Zeal's pipe chat carried an item link.
+  zeal_chat_links_seen?: boolean
   item_info_overlay?: ItemInfoOverlaySettings
 }
 

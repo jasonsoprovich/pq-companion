@@ -12,6 +12,11 @@
  * Keep lines like this; the last two open the editor in the main window
  * with the suggested rule.
  *
+ * Item links (Zeal pipe chat) show the item in the Item Info overlay on
+ * click, without taking focus, and copy its link code too when the window's
+ * copy_link_on_click is on. A linked line's menu adds Show item / Copy item
+ * link.
+ *
  * In the tabs layout a tab row sits below the title bar (outside it, since
  * the title bar fades and is hidden in display-only mode); see useChatTabs.
  * Right-click a tab to mute or unmute it, or to edit the tabs. Muting an
@@ -40,8 +45,10 @@ import {
   materializeTabs,
   type ChatTab,
 } from '../lib/chatTabs'
-import { dismissChatPin } from '../services/api'
-import type { ChatAppearance, ChatLine } from '../types/chatWindow'
+import { dismissChatPin, showItemDisplay } from '../services/api'
+import { copyText } from '../lib/clipboard'
+import { itemLinkCode } from '../lib/itemLink'
+import type { ChatAppearance, ChatItemLink, ChatLine } from '../types/chatWindow'
 
 const FONT_SAVE_MS = 500
 // Pins expire server-side too; this tick only hides them on time.
@@ -52,6 +59,17 @@ interface LineMenu {
   x: number
   y: number
   selection: string
+}
+
+// A line's item links for its menu: up to three, each name once.
+function menuLinks(l: ChatLine): ChatItemLink[] {
+  const seen = new Set<number>()
+  return (l.links ?? []).filter((k) => !seen.has(k.item_id) && seen.add(k.item_id)).slice(0, 3)
+}
+
+// The line menu's row count, to keep it on screen.
+function menuRows(l: ChatLine): number {
+  return 3 + (replyName(l) ? 1 : 0) + 2 * menuLinks(l).length
 }
 
 interface TabMenu {
@@ -130,6 +148,25 @@ export default function ChatWindowPage(): React.ReactElement {
   }, [menu, tabMenu])
 
   const interactive = rowsInteractive || !locked
+
+  // A short "Link copied" note after copying an item link.
+  const [flash, setFlash] = useState('')
+  useEffect(() => {
+    if (!flash) return
+    const t = window.setTimeout(() => setFlash(''), 1500)
+    return () => window.clearTimeout(t)
+  }, [flash])
+  const showItem = (k: ChatItemLink): void => {
+    void showItemDisplay(k.item_id).catch(() => {})
+    void window.electron?.overlay?.showItemInfo?.().catch(() => {})
+  }
+  const copyItemLink = (k: ChatItemLink): void => {
+    void copyText(itemLinkCode(k.item_id, k.name)).then((ok) => { if (ok) setFlash('Link copied') })
+  }
+  const onLinkClick = (k: ChatItemLink): void => {
+    showItem(k)
+    if (win?.def.appearance.copy_link_on_click) copyItemLink(k)
+  }
   const opacity = win?.def.appearance.opacity ?? 0.85
 
   const openEditor = (extra = ''): void => {
@@ -314,6 +351,7 @@ export default function ChatWindowPage(): React.ReactElement {
             )
           }
           onDismissPin={(seq) => void dismissChatPin(win.def.id, seq).catch(() => {})}
+          onLinkClick={onLinkClick}
           onLineMenu={(line, x, y) =>
             setMenu({ line, x, y, selection: window.getSelection()?.toString() ?? '' })
           }
@@ -333,7 +371,7 @@ export default function ChatWindowPage(): React.ReactElement {
           style={{
             position: 'fixed',
             left: Math.min(menu.x, window.innerWidth - 170),
-            top: Math.min(menu.y, window.innerHeight - 115),
+            top: Math.min(menu.y, window.innerHeight - 8 - 22 * menuRows(menu.line)),
             zIndex: 10,
             minWidth: 160,
             padding: '3px 0',
@@ -344,16 +382,42 @@ export default function ChatWindowPage(): React.ReactElement {
           }}
         >
           {menuItem(menu.selection ? 'Copy selection' : 'Copy line', () => {
-            void navigator.clipboard?.writeText(menu.selection || (win ? displayText(win.def, menu.line) : menu.line.text))
+            void copyText(menu.selection || (win ? displayText(win.def, menu.line) : menu.line.text))
           })}
           {replyName(menu.line) &&
             menuItem(`Copy /tell ${replyName(menu.line)}`, () => {
               // The game can't be typed into from outside, so this goes on
               // the clipboard to paste into the chat box.
-              void navigator.clipboard?.writeText(`/tell ${replyName(menu.line)} `)
+              void copyText(`/tell ${replyName(menu.line)} `)
             })}
+          {menuLinks(menu.line).map((k) => (
+            <React.Fragment key={`${k.item_id}@${k.start}`}>
+              {menuItem(`Show ${k.name}`, () => showItem(k))}
+              {menuItem(`Copy ${k.name} link`, () => copyItemLink(k))}
+            </React.Fragment>
+          ))}
           {menuItem('Hide lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=hide`))}
           {menuItem('Keep lines like this…', () => openEditor(`&suggest=${menu.line.seq}&mode=keep`))}
+        </div>
+      )}
+
+      {flash && (
+        <div
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 8,
+            transform: 'translateX(-50%)',
+            zIndex: 20,
+            padding: '2px 8px',
+            borderRadius: 4,
+            fontSize: 11,
+            color: '#fff',
+            backgroundColor: 'rgba(34,197,94,0.85)',
+            pointerEvents: 'none',
+          }}
+        >
+          {flash}
         </div>
       )}
 

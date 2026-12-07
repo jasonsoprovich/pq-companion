@@ -12,11 +12,13 @@
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, Pin, X } from 'lucide-react'
-import type { ChatLine, ChatPin, ChatWindowDef } from '../../types/chatWindow'
-import { channelTag, displayText, formatTime, lineColor, tagColor } from '../../lib/chatWindow'
+import type { ChatItemLink, ChatLine, ChatPin, ChatWindowDef } from '../../types/chatWindow'
+import { channelTag, formatTime, lineColor, lineSegments, tagColor } from '../../lib/chatWindow'
 
 const BOTTOM_SLACK_PX = 24
 const BASE_FONT_PX = 12
+// Item links, close to the game's own link color.
+const LINK_COLOR = '#7dd3fc'
 
 export default function ChatLinesView({
   def,
@@ -25,6 +27,7 @@ export default function ChatLinesView({
   nowMs,
   onDismissPin,
   onLineMenu,
+  onLinkClick,
   emptyText,
   interactive = true,
   between,
@@ -36,6 +39,8 @@ export default function ChatLinesView({
   nowMs: number
   onDismissPin?: (seq: number) => void
   onLineMenu?: (line: ChatLine, x: number, y: number) => void
+  // An item link was clicked (only while interactive).
+  onLinkClick?: (link: ChatItemLink) => void
   emptyText?: string
   // False while the window passes clicks through (no selection, no menu).
   interactive?: boolean
@@ -99,7 +104,34 @@ export default function ChatLinesView({
         {tag && (
           <span style={{ color: tagColor(def, l), opacity: 0.7, marginRight: 5, fontWeight: 600 }}>[{tag}]</span>
         )}
-        <span style={{ color, fontWeight: l.color || pinned ? 600 : undefined }}>{displayText(def, l)}</span>
+        <span style={{ color, fontWeight: l.color || pinned ? 600 : undefined }}>
+          {lineSegments(def, l).map((s, i) =>
+            s.link ? (
+              <span
+                key={i}
+                title={onLinkClick && interactive ? 'Show in Item Info' : undefined}
+                onClick={
+                  onLinkClick && interactive
+                    ? (e) => {
+                        e.stopPropagation()
+                        onLinkClick(s.link!)
+                      }
+                    : undefined
+                }
+                style={{
+                  color: LINK_COLOR,
+                  textDecoration: 'underline dotted',
+                  textUnderlineOffset: 2,
+                  cursor: onLinkClick && interactive ? 'pointer' : undefined,
+                }}
+              >
+                {s.text}
+              </span>
+            ) : (
+              <React.Fragment key={i}>{s.text}</React.Fragment>
+            ),
+          )}
+        </span>
       </>
     )
   }

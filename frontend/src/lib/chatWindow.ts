@@ -3,7 +3,9 @@
  * editor: channel labels and colors, presets for "+ New chat window", and
  * the window key.
  */
-import type { ChatLine, ChatLineKind, ChatRule, ChatWindow, ChatWindowDef } from '../types/chatWindow'
+import type {
+  ChatItemLink, ChatLine, ChatLineKind, ChatRule, ChatWindow, ChatWindowDef,
+} from '../types/chatWindow'
 
 export const CHAT_WINDOW_COLOR = '#34d399'
 
@@ -135,6 +137,42 @@ export function displayText(def: ChatWindowDef, l: ChatLine): string {
   if (!def.appearance.abbreviated || l.channel === 'other' || !l.speaker || l.message == null) return l.text
   if (l.channel === 'tell' && l.direction === 'out') return `To ${l.peer || '?'}: ${l.message}`
   return `${l.speaker}: ${l.message}`
+}
+
+export interface LineSegment {
+  text: string
+  link?: ChatItemLink
+}
+
+// The shown text (displayText) split around its item links. A link whose
+// offset doesn't land on its name is left as text, never a wrong link.
+export function lineSegments(def: ChatWindowDef, l: ChatLine): LineSegment[] {
+  const shown = displayText(def, l)
+  if (!l.links?.length) return [{ text: shown }]
+  let base: number
+  if (l.channel === 'other') {
+    base = shown === l.text ? 0 : -1
+  } else {
+    const msg = l.message ?? ''
+    if (shown === l.text) {
+      const q = shown.lastIndexOf(`'${msg}'`)
+      base = q < 0 ? -1 : q + 1
+    } else {
+      base = shown.endsWith(msg) ? shown.length - msg.length : -1
+    }
+  }
+  if (base < 0) return [{ text: shown }]
+  const out: LineSegment[] = []
+  let pos = 0
+  for (const k of [...l.links].sort((a, b) => a.start - b.start)) {
+    const s = base + k.start
+    if (s < pos || shown.slice(s, s + k.name.length) !== k.name) continue
+    if (s > pos) out.push({ text: shown.slice(pos, s) })
+    out.push({ text: k.name, link: k })
+    pos = s + k.name.length
+  }
+  if (pos < shown.length) out.push({ text: shown.slice(pos) })
+  return out
 }
 
 // The other player on a chat line, for "Copy /tell": the speaker of an
