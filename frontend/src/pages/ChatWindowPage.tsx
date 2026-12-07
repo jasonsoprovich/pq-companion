@@ -61,15 +61,17 @@ interface LineMenu {
   selection: string
 }
 
-// A line's item links for its menu: up to three, each name once.
-function menuLinks(l: ChatLine): ChatItemLink[] {
+// A line's item links for its menu: up to three, each name once, none when
+// the window has item links off.
+function menuLinks(l: ChatLine, linksOff?: boolean): ChatItemLink[] {
+  if (linksOff) return []
   const seen = new Set<number>()
   return (l.links ?? []).filter((k) => !seen.has(k.item_id) && seen.add(k.item_id)).slice(0, 3)
 }
 
 // The line menu's row count, to keep it on screen.
-function menuRows(l: ChatLine): number {
-  return 3 + (replyName(l) ? 1 : 0) + 2 * menuLinks(l).length
+function menuRows(l: ChatLine, linksOff?: boolean): number {
+  return 3 + (replyName(l) ? 1 : 0) + 2 * menuLinks(l, linksOff).length
 }
 
 interface TabMenu {
@@ -371,7 +373,7 @@ export default function ChatWindowPage(): React.ReactElement {
           style={{
             position: 'fixed',
             left: Math.min(menu.x, window.innerWidth - 170),
-            top: Math.min(menu.y, window.innerHeight - 8 - 22 * menuRows(menu.line)),
+            top: Math.min(menu.y, window.innerHeight - 8 - 22 * menuRows(menu.line, win?.def.appearance.no_item_links)),
             zIndex: 10,
             minWidth: 160,
             padding: '3px 0',
@@ -390,7 +392,7 @@ export default function ChatWindowPage(): React.ReactElement {
               // the clipboard to paste into the chat box.
               void copyText(`/tell ${replyName(menu.line)} `)
             })}
-          {menuLinks(menu.line).map((k) => (
+          {menuLinks(menu.line, win?.def.appearance.no_item_links).map((k) => (
             <React.Fragment key={`${k.item_id}@${k.start}`}>
               {menuItem(`Show ${k.name}`, () => showItem(k))}
               {menuItem(`Copy ${k.name} link`, () => copyItemLink(k))}

@@ -148,7 +148,7 @@ export interface LineSegment {
 // offset doesn't land on its name is left as text, never a wrong link.
 export function lineSegments(def: ChatWindowDef, l: ChatLine): LineSegment[] {
   const shown = displayText(def, l)
-  if (!l.links?.length) return [{ text: shown }]
+  if (!l.links?.length || def.appearance.no_item_links) return [{ text: shown }]
   let base: number
   if (l.channel === 'other') {
     base = shown === l.text ? 0 : -1

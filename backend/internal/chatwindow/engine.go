@@ -182,6 +182,9 @@ func (e *Engine) deliverLocked(line Line) {
 		}
 		l := line
 		l.Color = v.color
+		if w.Def.Appearance.NoItemLinks {
+			l.Links = nil
+		}
 		e.appendLocked(w, l, v.pin, nowMs)
 	}
 }

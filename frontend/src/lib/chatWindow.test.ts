@@ -121,3 +121,10 @@ describe('lineSegments', () => {
     expect(segs(def(), bad)).toBe(guild.text)
   })
 })
+
+describe('item links off', () => {
+  it('shows plain text', () => {
+    const l = line('other', { text: 'a Diamond', links: [{ item_id: 1, name: 'Diamond', start: 2 }] })
+    expect(lineSegments(def({ no_item_links: true }), l)).toEqual([{ text: 'a Diamond' }])
+  })
+})

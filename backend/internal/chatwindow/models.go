@@ -142,6 +142,10 @@ type Appearance struct {
 	// CopyLinkOnClick also copies an item link's in-game code when it is
 	// clicked (the click always shows the item in Item Info).
 	CopyLinkOnClick bool `json:"copy_link_on_click,omitempty"`
+	// NoItemLinks turns item links off for this window: item names show as
+	// plain text. When every enabled window has them off, pairing is
+	// skipped entirely (no hold).
+	NoItemLinks bool `json:"no_item_links,omitempty"`
 	// Layout is LayoutCombined ("" means the same) or LayoutTabs.
 	Layout string `json:"layout,omitempty"`
 	// TellTabs gives each tell conversation its own tab (tabs layout only),

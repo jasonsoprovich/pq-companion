@@ -53,15 +53,26 @@ function Check({
   onChange,
   label,
   hint,
+  disabled,
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   label: string
   hint?: string
+  disabled?: boolean
 }): React.ReactElement {
   return (
-    <label className="flex items-start gap-1.5 text-xs" style={{ color: 'var(--color-foreground)' }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" />
+    <label
+      className="flex items-start gap-1.5 text-xs"
+      style={{ color: 'var(--color-foreground)', opacity: disabled ? 0.5 : 1 }}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5"
+      />
       <span>
         {label}
         {hint && (
@@ -438,7 +449,7 @@ export function AppearanceTab({
           time. Sizes follow your Windows display scale, so they look the same at any resolution.
           100% background is fully solid.
         </Hint>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
           <Check checked={a.show_timestamps} onChange={(v) => setA({ show_timestamps: v })} label="Show times" />
           <Check checked={a.show_channel} onChange={(v) => setA({ show_channel: v })} label="Show channel tags" />
           <Check
@@ -447,9 +458,15 @@ export function AppearanceTab({
             label="Abbreviated chat"
           />
           <Check
-            checked={!!a.copy_link_on_click}
+            checked={!a.no_item_links}
+            onChange={(v) => setA({ no_item_links: v ? undefined : true })}
+            label="Item links"
+          />
+          <Check
+            checked={!!a.copy_link_on_click && !a.no_item_links}
             onChange={(v) => setA({ copy_link_on_click: v || undefined })}
             label="Copy item link on click"
+            disabled={!!a.no_item_links}
           />
         </div>
         <Hint>
@@ -460,7 +477,7 @@ export function AppearanceTab({
         <Hint>
           With Zeal running, item links in chat are clickable and show the item in the Item Info
           overlay. Copy item link on click also copies the link, ready to paste into chat with
-          Ctrl+V.
+          Ctrl+V. Turn Item links off to show item names as plain text.
         </Hint>
       </Box>
       <Box>

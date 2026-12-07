@@ -57,6 +57,8 @@ export interface ChatAppearance {
   more_quiet?: boolean
   // Clicking an item link also copies its in-game link code.
   copy_link_on_click?: boolean
+  // Item links off: item names show as plain text.
+  no_item_links?: boolean
 }
 
 export type ChatLayout = 'combined' | 'tabs'

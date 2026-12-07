@@ -297,7 +297,7 @@ func (e *Engine) resyncLinksLocked() {
 // pairLocked handles one live log line: delivered now, or held for its
 // pipe line.
 func (e *Engine) pairLocked(raw string, line Line) {
-	if e.itemNames == nil || !e.links.active() {
+	if e.itemNames == nil || !e.links.active() || !e.anyLinksLocked() {
 		e.deliverLocked(line)
 		return
 	}
@@ -318,6 +318,16 @@ func (e *Engine) pairLocked(raw string, line Line) {
 	}
 	e.held = append(e.held, h)
 	e.releaseHeldLocked(now)
+}
+
+// anyLinksLocked reports whether an enabled window shows item links.
+func (e *Engine) anyLinksLocked() bool {
+	for _, w := range e.windows {
+		if w.Def.Enabled && !w.Def.Appearance.NoItemLinks {
+			return true
+		}
+	}
+	return false
 }
 
 // settleHeldLocked pairs held lines with newly arrived pipe entries, in

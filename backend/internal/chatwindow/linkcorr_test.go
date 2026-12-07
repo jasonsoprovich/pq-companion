@@ -216,3 +216,18 @@ func TestLinkNoPipeNoHold(t *testing.T) {
 	e.HandleLine(t0, "Bob says, 'Diamond'")
 	expect(t, e, id, "Bob says, 'Diamond'")
 }
+
+func TestLinksOffSkipsPairingAndStrips(t *testing.T) {
+	e, id, _ := newLinkEngine(t)
+	w := window(e, id)
+	w.Def.Appearance.NoItemLinks = true
+	if _, err := e.Update(w.Def); err != nil {
+		t.Fatal(err)
+	}
+	e.AddPipeChat("Osui", "Bob says, 'hi'") // pipe live
+	e.AddPipeChat("Osui", "Bob says, '0010037Diamond'")
+	// No hold: the unpaired line goes straight out, and links are stripped.
+	e.HandleLine(t0, "Amy says, 'no pipe'")
+	e.HandleLine(t0, "Bob says, 'Diamond'")
+	expect(t, e, id, "Amy says, 'no pipe'", "Bob says, 'Diamond'")
+}
