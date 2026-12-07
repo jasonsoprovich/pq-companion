@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jasonsoprovich/pq-companion/backend/internal/chat"
+	"github.com/jasonsoprovich/pq-companion/backend/internal/chatlink"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/logparser"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/ws"
 )
@@ -60,6 +61,13 @@ type Engine struct {
 	// kinds classifies live non-chat lines. Reset on replay start/stop and
 	// character changes so its MOTD state never crosses between them.
 	kinds *kindClassifier
+
+	// Item links (linkcorr.go). itemNames is nil until SetItemNames.
+	itemNames chatlink.NameFunc
+	firstLink func()
+	links     *linkCorrelator
+	held      []heldLine
+	holdTimer *time.Timer
 }
 
 // NewEngine loads stored windows. store, hub and history may be nil.
@@ -75,6 +83,7 @@ func NewEngine(store *Store, hub Broadcaster, history History, activeChar func()
 		pending:    map[string][]Line{},
 		filledFor:  map[string]string{},
 		kinds:      newKindClassifier(),
+		links:      newLinkCorrelator(),
 	}
 	e.lastEpoch = e.now().UnixMilli()
 	if store != nil {
@@ -144,7 +153,6 @@ func (e *Engine) recompileLocked(self string) {
 // enabled window. The line is classified once, whatever the window count.
 func (e *Engine) HandleLine(ts time.Time, msg string) {
 	self := e.self()
-	nowMs := e.now().UnixMilli()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.recompileLocked(self)
@@ -153,6 +161,16 @@ func (e *Engine) HandleLine(ts time.Time, msg string) {
 		kc = e.kinds
 	}
 	line := lineFromLog(ts, msg, self, kc)
+	if e.replaySaved != nil {
+		e.deliverLocked(line)
+		return
+	}
+	e.pairLocked(msg, line)
+}
+
+// deliverLocked filters one line into every enabled window.
+func (e *Engine) deliverLocked(line Line) {
+	nowMs := e.now().UnixMilli()
 	for _, w := range e.windows {
 		cw := e.comp[w.Def.ID]
 		if !w.Def.Enabled || cw == nil {
@@ -355,6 +373,7 @@ func refilterLocked(w *Window, cw *compiledWindow) {
 // (each window once per character). Call it on every active-character change.
 func (e *Engine) CharacterChanged(character string) {
 	e.kinds.reset()
+	e.ResyncLinks()
 	e.refill(character, "")
 }
 
@@ -520,6 +539,7 @@ func (e *Engine) SetReplaying(active bool) {
 		return
 	}
 	e.kinds.reset()
+	e.resyncLinksLocked()
 	if active {
 		e.replaySaved = make(map[string]WindowState, len(e.windows))
 		for _, w := range e.windows {

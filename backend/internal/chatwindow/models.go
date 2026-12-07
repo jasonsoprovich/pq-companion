@@ -13,7 +13,11 @@
 // converges on the same contents.
 package chatwindow
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/jasonsoprovich/pq-companion/backend/internal/chatlink"
+)
 
 // WebSocket events.
 const (
@@ -198,6 +202,9 @@ type Line struct {
 	Text    string `json:"text"`
 	// Color is the highlight color from the keep rule that kept it.
 	Color string `json:"color,omitempty"`
+	// Links are item links from Zeal's pipe chat. Start is a UTF-16 offset
+	// into Message for chat lines, into Text otherwise.
+	Links []chatlink.Link `json:"links,omitempty"`
 }
 
 // Pin keeps a line in the strip at the top of the window until Until. It
