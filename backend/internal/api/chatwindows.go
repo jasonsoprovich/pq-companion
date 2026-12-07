@@ -17,6 +17,22 @@ type chatWindowsHandler struct {
 	engine *chatwindow.Engine
 }
 
+// simulatePipe handles POST /api/chat-windows/simulate-pipe {"text": "…"}:
+// a developer tool that feeds a line as Zeal pipe chat (with item links as
+// seven digits before the name, "0010037Diamond"), so item links can be
+// tested without Zeal. The matching log line still has to arrive.
+func (h *chatWindowsHandler) simulatePipe(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body); err != nil || body.Text == "" {
+		writeError(w, http.StatusBadRequest, "text required")
+		return
+	}
+	h.engine.SimulatePipeChat(body.Text)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *chatWindowsHandler) state(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, h.engine.State())
 }

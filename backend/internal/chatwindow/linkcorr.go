@@ -274,6 +274,12 @@ func (e *Engine) AddPipeChat(character, text string) {
 	}
 }
 
+// SimulatePipeChat feeds text as if Zeal's pipe sent it for the active
+// character: a developer tool for testing item links without Zeal.
+func (e *Engine) SimulatePipeChat(text string) {
+	e.AddPipeChat(e.self(), text)
+}
+
 // ResyncLinks clears item link pairing: held lines go out as they are and
 // poisoned keys are forgotten. Call on zone changes and pipe reconnects
 // (character switches and replays do it themselves).

@@ -580,6 +580,7 @@ func NewRouter(database *db.DB, hub *ws.Hub, cfgMgr *config.Manager, zealWatcher
 			r.Get("/", chatWindowsH.state)
 			r.Post("/", chatWindowsH.create)
 			r.Post("/test", chatWindowsH.test)
+			r.Post("/simulate-pipe", chatWindowsH.simulatePipe)
 			r.Get("/export", chatWindowsH.export)
 			r.Post("/import", chatWindowsH.importShare)
 			r.Put("/{id}", chatWindowsH.update)
