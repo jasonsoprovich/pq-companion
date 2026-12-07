@@ -32,6 +32,7 @@ import (
 	"github.com/jasonsoprovich/pq-companion/backend/internal/chchain"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/combat"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/config"
+	"github.com/jasonsoprovich/pq-companion/backend/internal/chatlink"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/chatwindow"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/customoverlay"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/db"
@@ -1956,6 +1957,15 @@ func main() {
 		p, err := playerStore.Get(name)
 		return err == nil && p != nil
 	})
+	// Item links need the database for names, and reveal Item Info.
+	chatWindows.SetItemNames(chatlink.CachedNames(func(id int) (string, bool) {
+		it, err := database.GetItem(id)
+		if err != nil || it == nil {
+			return "", false
+		}
+		return it.Name, true
+	}, 512))
+	chatWindows.OnLink(itemDisplayTracker.MarkChatLinksSeen)
 	go chatWindows.Start(context.Background())
 	zoneCopyKills.Store(killCounters)
 	if c := zoneCopyReader.Current(); c.Token != "" {
@@ -1992,6 +2002,15 @@ func main() {
 			return
 		}
 		switch env.Type {
+		case zealpipe.MsgLog:
+			// Raw chat, with item links' ids still in it: chat windows
+			// pair it with the log line to make the links clickable.
+			var m struct {
+				Text string `json:"text"`
+			}
+			if json.Unmarshal([]byte(env.Data), &m) == nil && m.Text != "" {
+				chatWindows.AddPipeChat(env.Character, m.Text)
+			}
 		case zealpipe.MsgCmd:
 			// In-game /pipe <text> command — feed to the trigger engine.
 			cmd, err := zealpipe.DecodePipeCmd(env.Data)
@@ -2360,6 +2379,7 @@ func main() {
 	})
 	pipeSupervisor.OnConnect(func(pipeName string, pid uint32) {
 		zealCaps.Connected(pid)
+		chatWindows.ResyncLinks()
 		// Frontend listens for this and shows a one-shot "Zeal connected"
 		// notification. Re-fires on every reconnect — the toast component
 		// dedupes if it's been shown recently.
@@ -2528,6 +2548,10 @@ func main() {
 		// value stays put at the camp zone — that's what the Characters page
 		// shows as "Camped in …". Existing characters are backfilled by the
 		// startup log-tail sweep, not by replay (which durable skips).
+		if ev.Type == logparser.EventZone {
+			// Item link pairing starts over in each zone.
+			chatWindows.ResyncLinks()
+		}
 		durable("charStore", func() {
 			if ev.Type == logparser.EventZone {
 				if zd, ok := ev.Data.(logparser.ZoneData); ok {

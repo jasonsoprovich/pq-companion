@@ -56,6 +56,32 @@ func (t *Tracker) Handle(itemID int, name, character string) {
 	t.markSupported()
 }
 
+// Show records an item the player clicked in a chat window link. It drives
+// the overlay like an item window does, but doesn't count as proof that Zeal
+// sends the item display message.
+func (t *Tracker) Show(itemID int, name, character string) Shown {
+	s := Shown{ItemID: itemID, Name: name, Character: character, At: time.Now()}
+	t.record(s)
+	return s
+}
+
+// MarkChatLinksSeen persists that Zeal's pipe chat carries item links,
+// which reveals the Item Info overlay. Called for every linked line, so a
+// stale Settings save gets corrected by the next one.
+func (t *Tracker) MarkChatLinksSeen() {
+	if t.cfgMgr.Get().Preferences.ZealChatLinksSeen {
+		return
+	}
+	if err := t.cfgMgr.Modify(func(c *config.Config) {
+		c.Preferences.ZealChatLinksSeen = true
+	}); err != nil {
+		slog.Warn("itemdisplay: persist chat links flag", "err", err)
+		return
+	}
+	slog.Info("itemdisplay: Zeal chat item links detected, enabling Item Info overlay")
+	t.hub.Broadcast(ws.Event{Type: "config:updated", Data: t.cfgMgr.Get()})
+}
+
 // Simulate records a fake item display event, for building and testing the
 // overlay without a Zeal build that sends the message.
 func (t *Tracker) Simulate(itemID int, name, character string) Shown {

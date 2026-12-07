@@ -75,3 +75,24 @@ func TestTrackerClear(t *testing.T) {
 		t.Fatalf("Last after a new item = %+v, want item 5013", got)
 	}
 }
+
+// A chat link click shows the item but isn't proof of the Zeal item
+// display message; chat links reveal the overlay through their own flag.
+func TestTrackerShowAndChatLinks(t *testing.T) {
+	mgr, err := config.LoadFrom(filepath.Join(t.TempDir(), "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTracker(ws.NewHub(), mgr)
+	tr.Show(1746, "Crown of Narandi", "Osui")
+	if l := tr.Last(); l == nil || l.ItemID != 1746 || l.Simulated {
+		t.Fatalf("Last = %+v", l)
+	}
+	if mgr.Get().Preferences.ZealItemDisplaySeen {
+		t.Fatal("Show marked the item display message as seen")
+	}
+	tr.MarkChatLinksSeen()
+	if !mgr.Get().Preferences.ZealChatLinksSeen {
+		t.Fatal("chat links flag not set")
+	}
+}

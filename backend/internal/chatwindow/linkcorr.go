@@ -230,11 +230,11 @@ func (e *Engine) SetItemNames(lookup chatlink.NameFunc) {
 	e.mu.Unlock()
 }
 
-// OnFirstLink is called once, the first time a pipe chat line carries a
-// confirmed item link.
-func (e *Engine) OnFirstLink(fn func()) {
+// OnLink is called (outside the engine lock) for every pipe chat line that
+// carries a confirmed item link.
+func (e *Engine) OnLink(fn func()) {
 	e.mu.Lock()
-	e.firstLink = fn
+	e.onLink = fn
 	e.mu.Unlock()
 }
 
@@ -256,7 +256,7 @@ func (e *Engine) AddPipeChat(character, text string) {
 	key := linkKey(plain, line)
 	links = rebaseLinks(plain, line, links)
 
-	var first func()
+	var notify func()
 	e.mu.Lock()
 	if e.links.gen != gen || e.replaySaved != nil {
 		e.mu.Unlock()
@@ -264,13 +264,13 @@ func (e *Engine) AddPipeChat(character, text string) {
 	}
 	now := e.now()
 	e.links.addPipe(key, links, now)
-	if len(links) > 0 && e.firstLink != nil {
-		first, e.firstLink = e.firstLink, nil
+	if len(links) > 0 {
+		notify = e.onLink
 	}
 	e.settleHeldLocked(now)
 	e.mu.Unlock()
-	if first != nil {
-		first()
+	if notify != nil {
+		notify()
 	}
 }
 

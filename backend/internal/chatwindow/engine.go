@@ -64,7 +64,7 @@ type Engine struct {
 
 	// Item links (linkcorr.go). itemNames is nil until SetItemNames.
 	itemNames chatlink.NameFunc
-	firstLink func()
+	onLink    func()
 	links     *linkCorrelator
 	held      []heldLine
 	holdTimer *time.Timer

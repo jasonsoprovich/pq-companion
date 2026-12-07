@@ -1032,6 +1032,11 @@ type Preferences struct {
 	// so users on a Zeal without the message never see a dead feature.
 	ZealItemDisplaySeen bool `yaml:"zeal_item_display_seen,omitempty" json:"zeal_item_display_seen"`
 
+	// ZealChatLinksSeen records that Zeal's pipe chat has carried an item
+	// link. Set by the backend, never the user. Chat window links open the
+	// Item Info overlay, so it also reveals that overlay.
+	ZealChatLinksSeen bool `yaml:"zeal_chat_links_seen,omitempty" json:"zeal_chat_links_seen"`
+
 	// ZealCapsSeen records, per Zeal settings checklist entry (see
 	// zeal/caps.go), the Zeal build it was last seen working on, so features
 	// from Zeal test builds stay listed across restarts but drop off when

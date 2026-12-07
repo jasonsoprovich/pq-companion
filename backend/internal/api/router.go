@@ -547,6 +547,7 @@ func NewRouter(database *db.DB, hub *ws.Hub, cfgMgr *config.Manager, zealWatcher
 		r.Route("/item-display", func(r chi.Router) {
 			r.Get("/last", itemDisplayH.last)
 			r.Post("/simulate", itemDisplayH.simulate)
+			r.Post("/show", itemDisplayH.show)
 			r.Post("/clear", itemDisplayH.clear)
 		})
 		r.Route("/kills", func(r chi.Router) {
