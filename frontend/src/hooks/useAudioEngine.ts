@@ -3,6 +3,7 @@ import { useWebSocket } from './useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 import { playSound, speakText, getRepeatAudioCooldownMs } from '../services/audio'
 import type { TriggerFired } from '../types/trigger'
+import { alertAllowed } from '../lib/alertGate'
 
 /**
  * useAudioEngine subscribes to WebSocket trigger:fired events and dispatches
@@ -43,6 +44,14 @@ export function useAudioEngine(): void {
 
     const fired = msg.data as TriggerFired
     if (!fired?.actions) return
+    // Tied to an overlay that may be closed: check, then come back through
+    // here without the mark.
+    if (fired.requires_overlay) {
+      void alertAllowed(fired).then((ok) => {
+        if (ok) handleMessage({ ...msg, data: { ...fired, requires_overlay: undefined } })
+      })
+      return
+    }
     // Follow-up matches in a {repeated} run only refresh the overlay count.
     if ((fired.repeat_count ?? 0) > 1) return
 

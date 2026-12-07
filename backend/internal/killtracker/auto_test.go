@@ -3,6 +3,8 @@ package killtracker
 import (
 	"testing"
 	"time"
+
+	"github.com/jasonsoprovich/pq-companion/backend/internal/trigger"
 )
 
 func presetRowCount() int {
@@ -325,5 +327,40 @@ func TestZoneChangeAndTickBroadcast(t *testing.T) {
 	e.tick()
 	if len(hub.events) != n+1 {
 		t.Fatal("tick broadcast twice for one change")
+	}
+}
+
+// Built-in counters follow the alert mode; hand-made ones always alert.
+func TestBuiltInAlertMode(t *testing.T) {
+	built := &Counter{Def: CounterDef{ID: "b", Name: "Ring", Auto: true, AlertOverlay: true}}
+	mine := &Counter{Def: CounterDef{ID: "m", Name: "Mine", AlertOverlay: true}}
+	for _, tt := range []struct {
+		mode         string
+		wantBuilt    bool
+		wantRequires string
+	}{
+		{AlertModeOverlay, true, "killCounter"},
+		{AlertModeAlways, true, ""},
+		{AlertModeOff, false, ""},
+		{"bogus", true, "killCounter"},
+	} {
+		hub := &fakeHub{}
+		e := NewEngine(nil, hub)
+		e.SetAutoSettings(AutoSettings{AlertMode: tt.mode})
+		hub.events = nil
+		e.fire([]alert{{counter: built, text: "ring"}, {counter: mine, text: "mine"}})
+		got := map[string]trigger.TriggerFired{}
+		for _, ev := range hub.events {
+			if f, ok := ev.Data.(trigger.TriggerFired); ok {
+				got[f.MatchedLine] = f
+			}
+		}
+		if m, ok := got["mine"]; !ok || m.RequiresOverlay != "" {
+			t.Errorf("mode %q: hand-made alert = %+v, %v", tt.mode, m, ok)
+		}
+		b, ok := got["ring"]
+		if ok != tt.wantBuilt || b.RequiresOverlay != tt.wantRequires {
+			t.Errorf("mode %q: built-in alert = %+v, %v", tt.mode, b, ok)
+		}
 	}
 }

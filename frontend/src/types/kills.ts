@@ -98,7 +98,12 @@ export interface KillCountersState {
   // Built-in event switches.
   auto_off: boolean
   disabled_presets: string[]
+  // When built-in counters alert: '' only while the Kill Counters overlay is
+  // open, 'always', or 'off'.
+  alert_mode?: KillCounterAlertMode
 }
+
+export type KillCounterAlertMode = '' | 'always' | 'off'
 
 export interface KillCounterPreset {
   key: string

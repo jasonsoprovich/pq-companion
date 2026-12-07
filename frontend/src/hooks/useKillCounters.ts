@@ -8,7 +8,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useWebSocket } from './useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 import { getKillCounters, killCounterAction } from '../services/api'
-import type { KillCounter, KillCounterAction, KillCountersState } from '../types/kills'
+import type {
+  KillCounter, KillCounterAction, KillCounterAlertMode, KillCountersState,
+} from '../types/kills'
 
 export interface KillCountersHook {
   counters: KillCounter[]
@@ -20,6 +22,7 @@ export interface KillCountersHook {
   // Built-in event switches.
   autoOff: boolean
   disabledPresets: string[]
+  alertMode: KillCounterAlertMode
   loaded: boolean
   error: string
   act: (id: string, body: KillCounterAction) => Promise<void>
@@ -33,6 +36,7 @@ export function useKillCounters(): KillCountersHook {
   const [zone, setZone] = useState('')
   const [autoOff, setAutoOff] = useState(false)
   const [disabledPresets, setDisabledPresets] = useState<string[]>([])
+  const [alertMode, setAlertMode] = useState<KillCounterAlertMode>('')
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
@@ -43,6 +47,7 @@ export function useKillCounters(): KillCountersHook {
     setZone(s.zone ?? '')
     setAutoOff(!!s.auto_off)
     setDisabledPresets(s.disabled_presets ?? [])
+    setAlertMode(s.alert_mode ?? '')
     setLoaded(true)
   }, [])
 
@@ -66,7 +71,7 @@ export function useKillCounters(): KillCountersHook {
     }
   }, [apply])
 
-  return { counters, skewSecs, killSource, zone, autoOff, disabledPresets, loaded, error, act, apply }
+  return { counters, skewSecs, killSource, zone, autoOff, disabledPresets, alertMode, loaded, error, act, apply }
 }
 
 // useNowSecs ticks once a second while `active`, returning server-adjusted

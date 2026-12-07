@@ -144,6 +144,8 @@ func (h *killsHandler) enablePresetRows(w http.ResponseWriter, r *http.Request) 
 type autoSettingsRequest struct {
 	Off             bool     `json:"off"`
 	DisabledPresets []string `json:"disabled_presets"`
+	// AlertMode is left as saved when absent.
+	AlertMode *string `json:"alert_mode"`
 }
 
 // setAutoSettings handles PUT /api/kill-counters/auto: the master and
@@ -158,16 +160,23 @@ func (h *killsHandler) setAutoSettings(w http.ResponseWriter, r *http.Request) {
 	if req.DisabledPresets == nil {
 		req.DisabledPresets = []string{}
 	}
+	mode := h.counters.State().AlertMode
+	if req.AlertMode != nil {
+		mode = killtracker.NormalizeAlertMode(*req.AlertMode)
+	}
 	if h.mgr != nil {
 		if err := h.mgr.Modify(func(c *config.Config) {
 			c.KillCounters.AutoOff = req.Off
 			c.KillCounters.DisabledPresets = req.DisabledPresets
+			c.KillCounters.AlertMode = mode
 		}); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to save config")
 			return
 		}
 	}
-	h.counters.SetAutoSettings(killtracker.AutoSettings{Off: req.Off, DisabledPresets: req.DisabledPresets})
+	h.counters.SetAutoSettings(killtracker.AutoSettings{
+		Off: req.Off, DisabledPresets: req.DisabledPresets, AlertMode: mode,
+	})
 	writeJSON(w, http.StatusOK, h.counters.State())
 }
 

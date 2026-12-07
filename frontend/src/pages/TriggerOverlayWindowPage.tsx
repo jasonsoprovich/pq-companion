@@ -8,6 +8,7 @@ import { Check, X } from 'lucide-react'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 import type { TriggerFired } from '../types/trigger'
+import { alertAllowed } from '../lib/alertGate'
 import { postTriggerTestPosition, getActiveTriggerTest, endTriggerTestSession, getConfig } from '../services/api'
 import {
   resolveOverlayTextStyle,
@@ -495,6 +496,14 @@ export default function TriggerOverlayWindowPage(): React.ReactElement {
       const event = msg.data as TriggerFired
       const overlayAction = event.actions.find((a) => a.type === 'overlay_text')
       if (!overlayAction) return
+      // Tied to an overlay that may be closed: check, then come back
+      // through here without the mark.
+      if (event.requires_overlay) {
+        void alertAllowed(event).then((ok) => {
+          if (ok) handleMessage({ ...msg, data: { ...event, requires_overlay: undefined } })
+        })
+        return
+      }
       const now = Date.now()
       const durationMs = (overlayAction.duration_secs || 5) * 1000
       // Follow-up match in a {repeated} run: refresh the existing alert's

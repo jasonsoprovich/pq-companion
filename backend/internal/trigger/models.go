@@ -533,6 +533,10 @@ type TriggerFired struct {
 	// inside the trigger's RepeatResetSecs window; the overlay updates the
 	// existing alert in place and audio/clipboard skip it.
 	RepeatCount int `json:"repeat_count,omitempty"`
+	// RequiresOverlay names an overlay (frontend key, e.g. "killCounter")
+	// that must be open for the alert to show or speak. Set by system
+	// alerts that only make sense while their overlay is in use.
+	RequiresOverlay string `json:"requires_overlay,omitempty"`
 }
 
 // TriggerPack is a portable collection of triggers used for import/export and

@@ -137,6 +137,7 @@ type CountersState struct {
 	// AutoOff / DisabledPresets echo the built-in event switches.
 	AutoOff         bool     `json:"auto_off"`
 	DisabledPresets []string `json:"disabled_presets"`
+	AlertMode       string   `json:"alert_mode"`
 }
 
 // Broadcaster is the WS hub surface the engine needs.
@@ -200,6 +201,7 @@ type Engine struct {
 	// broadcast (tick).
 	autoOff         bool
 	disabledPresets map[string]bool
+	alertMode       string // AlertMode*; gates built-in counters' alerts
 	lastActivity    string
 }
 
@@ -644,12 +646,27 @@ func milestoneText(m *Milestone, counterName string) string {
 }
 
 // fire broadcasts each alert as a synthetic trigger:fired event so it renders
-// through the normal Trigger Alerts overlay / TTS pipeline.
+// through the normal Trigger Alerts overlay / TTS pipeline. A built-in
+// counter follows the alert mode: off drops it, and the default asks the
+// frontend to show it only while the Kill Counters overlay is open, so
+// people who never use that overlay aren't handed raid callouts.
 func (e *Engine) fire(alerts []alert) {
-	if e.hub == nil {
+	if e.hub == nil || len(alerts) == 0 {
 		return
 	}
+	e.mu.Lock()
+	mode := e.alertMode
+	e.mu.Unlock()
 	for _, a := range alerts {
+		requires := ""
+		if a.counter.Def.Auto {
+			if mode == AlertModeOff {
+				continue
+			}
+			if mode == AlertModeOverlay {
+				requires = "killCounter"
+			}
+		}
 		var actions []trigger.Action
 		if a.counter.Def.AlertOverlay {
 			actions = append(actions, trigger.Action{
@@ -677,6 +694,8 @@ func (e *Engine) fire(alerts []alert) {
 				MatchedLine: a.text,
 				Actions:     actions,
 				FiredAt:     time.Now(),
+
+				RequiresOverlay: requires,
 			},
 		})
 	}
@@ -714,6 +733,7 @@ func (e *Engine) State() CountersState {
 		Zone:            e.zone,
 		AutoOff:         e.autoOff,
 		DisabledPresets: []string{},
+		AlertMode:       e.alertMode,
 	}
 	if e.pipeDeaths {
 		out.KillSource = KillSourceZeal

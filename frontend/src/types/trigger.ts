@@ -314,6 +314,9 @@ export interface TriggerFired {
   /** Run length (> 1) for a follow-up match inside the trigger's repeat
    *  window. The overlay updates the existing alert; audio/clipboard skip it. */
   repeat_count?: number
+  /** Overlay key that must be open for this alert to show or speak (system
+   *  alerts tied to an overlay, e.g. built-in kill counters). */
+  requires_overlay?: string
 }
 
 // ── Trigger Tester ───────────────────────────────────────────────────────────

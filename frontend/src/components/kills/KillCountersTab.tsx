@@ -8,7 +8,9 @@ import {
   getKillCounterPresets, setKillCounterAuto, updateKillCounter,
 } from '../../services/api'
 import { fmtClock, nextMilestone, useKillCounters, useNowSecs } from '../../hooks/useKillCounters'
-import type { KillCounter, KillCounterDef, KillCounterPreset } from '../../types/kills'
+import type {
+  KillCounter, KillCounterAlertMode, KillCounterDef, KillCounterPreset,
+} from '../../types/kills'
 import KillCounterEditor from './KillCounterEditor'
 import { ConfirmModal } from '../ConfirmModal'
 
@@ -106,7 +108,7 @@ export default function KillCountersTab(): React.ReactElement {
           on the <span className="font-medium">Kill Counters</span> overlay once they start in your zone
           and clear when they finish or go quiet for 30 minutes. Your own counters count kills of the
           mobs you list (or every log line matching a pattern). Milestones are called out on the Trigger
-          Alerts overlay.{' '}
+          Alerts overlay; for built-in events, by default only while the Kill Counters overlay is open.{' '}
           {k.killSource === 'zeal' ? (
             <>
               Zeal death events are active, so every kill in the zone counts, not just the ones your log
@@ -154,6 +156,21 @@ export default function KillCountersTab(): React.ReactElement {
               onChange={(e) => setSwitches(!e.target.checked, k.disabledPresets)} />
             Track built-in events automatically
           </label>
+        </div>
+        <div className="flex items-center gap-2 px-3 pb-2 flex-wrap" style={{ opacity: k.autoOff ? 0.55 : 1 }}>
+          <span className="text-xs" style={{ color: 'var(--color-foreground)' }}>Milestone alerts</span>
+          <select value={k.alertMode} disabled={k.autoOff}
+            onChange={(e) => run(() => setKillCounterAuto(k.autoOff, k.disabledPresets,
+              e.target.value as KillCounterAlertMode))}
+            className="text-xs rounded px-1.5 py-0.5"
+            style={{ ...ghostBtn, color: 'var(--color-foreground)' }}>
+            <option value="">Only while the Kill Counters overlay is open</option>
+            <option value="always">Always</option>
+            <option value="off">Off</option>
+          </select>
+          <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+            Text and voice callouts for built-in events. Your own counters use their own alert settings.
+          </span>
         </div>
         {presets.map((p) => {
           const rows = builtIn.get(p.key) ?? []

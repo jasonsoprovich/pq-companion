@@ -471,6 +471,11 @@ type KillCounterSettings struct {
 	AutoOff bool `yaml:"auto_off,omitempty" json:"auto_off"`
 	// DisabledPresets lists preset keys switched off.
 	DisabledPresets []string `yaml:"disabled_presets,omitempty" json:"disabled_presets"`
+	// AlertMode decides when built-in counters call out milestones on the
+	// Trigger Alerts overlay and TTS: "" (default) only while the Kill
+	// Counters overlay is open, "always", or "off". Counters the user made
+	// always alert as they're set.
+	AlertMode string `yaml:"alert_mode,omitempty" json:"alert_mode"`
 }
 
 type Preferences struct {

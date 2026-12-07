@@ -36,6 +36,23 @@ var ErrBuiltIn = errors.New("built-in event counters can be turned off, not dele
 type AutoSettings struct {
 	Off             bool     // master switch off: no built-in counter runs
 	DisabledPresets []string // preset keys switched off
+	AlertMode       string   // AlertMode* below
+}
+
+// When built-in counters alert (AutoSettings.AlertMode).
+const (
+	AlertModeOverlay = ""       // only while the Kill Counters overlay is open
+	AlertModeAlways  = "always" // always
+	AlertModeOff     = "off"    // never
+)
+
+// NormalizeAlertMode maps unknown values to the default.
+func NormalizeAlertMode(m string) string {
+	switch m {
+	case AlertModeAlways, AlertModeOff:
+		return m
+	}
+	return AlertModeOverlay
 }
 
 // SetAutoSettings applies the built-in event switches and broadcasts.
@@ -44,13 +61,16 @@ func (e *Engine) SetAutoSettings(s AutoSettings) {
 	for _, k := range s.DisabledPresets {
 		off[k] = true
 	}
+	mode := NormalizeAlertMode(s.AlertMode)
 	e.mu.Lock()
-	same := e.autoOff == s.Off && len(off) == len(e.disabledPresets)
+	same := e.autoOff == s.Off && len(off) == len(e.disabledPresets) &&
+		e.alertMode == mode
 	for k := range off {
 		same = same && e.disabledPresets[k]
 	}
 	e.autoOff = s.Off
 	e.disabledPresets = off
+	e.alertMode = mode
 	e.mu.Unlock()
 	if !same {
 		e.broadcast()

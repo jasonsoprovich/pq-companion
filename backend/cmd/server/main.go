@@ -2945,5 +2945,6 @@ func killCounterAutoSettings(c config.Config) killtracker.AutoSettings {
 	return killtracker.AutoSettings{
 		Off:             c.KillCounters.AutoOff,
 		DisabledPresets: c.KillCounters.DisabledPresets,
+		AlertMode:       c.KillCounters.AlertMode,
 	}
 }
