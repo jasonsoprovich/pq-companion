@@ -344,6 +344,9 @@ export interface ElectronAPI {
     openBackupsFolder: () => Promise<string>
     getConfigFolderPath: () => Promise<string>
   }
+  clipboard?: {
+    writeText: (text: string) => Promise<void>
+  }
   overlayProcess: {
     getMode: () => Promise<OverlayProcessMode>
     setMode: (mode: 'shared' | 'separate') => Promise<OverlayProcessMode>

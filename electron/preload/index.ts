@@ -421,6 +421,11 @@ contextBridge.exposeInMainWorld('electron', {
     openBackupsFolder: (): Promise<string> => ipcRenderer.invoke('shell:open-backups-folder'),
     getConfigFolderPath: (): Promise<string> => ipcRenderer.invoke('config:folder-path'),
   },
+  // System clipboard through main, which works from an overlay that doesn't
+  // have focus (navigator.clipboard needs a focused document).
+  clipboard: {
+    writeText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:write-text', text),
+  },
   // Overlay process mode: overlays in one shared process, or one each.
   overlayProcess: {
     getMode: (): Promise<{ mode: 'shared' | 'separate'; forcedSeparate: boolean }> =>

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, type BrowserWindowConstructorOptions, shell, ipcMain, nativeTheme, dialog, screen, protocol, globalShortcut, Tray, Menu, nativeImage, WebContentsView, session, powerMonitor } from 'electron'
+import { app, BrowserWindow, type BrowserWindowConstructorOptions, shell, clipboard, ipcMain, nativeTheme, dialog, screen, protocol, globalShortcut, Tray, Menu, nativeImage, WebContentsView, session, powerMonitor } from 'electron'
 import { join, extname, dirname } from 'path'
 import { spawn, ChildProcess } from 'child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, unlinkSync } from 'fs'
@@ -5174,6 +5174,12 @@ ipcMain.handle('app:navigate-main', (_event, route: string) => {
 // folder rather than the file so a missing config.yaml — e.g. brand-new
 // install where the sidecar died before writing one — still lands somewhere
 // useful.
+// Clipboard writes for overlays: navigator.clipboard needs a focused
+// document, and overlays usually don't have focus.
+ipcMain.handle('clipboard:write-text', (_event, text: unknown) => {
+  if (typeof text === 'string' && text.length <= 4096) clipboard.writeText(text)
+})
+
 ipcMain.handle('shell:open-config-folder', async () => {
   const dir = join(homedir(), '.pq-companion')
   await shell.openPath(dir)

@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Link } from 'lucide-react'
 import { itemLinkCode } from '../../lib/itemLink'
+import { copyText } from '../../lib/clipboard'
 
 export default function CopyItemLinkButton({
   id,
@@ -29,10 +30,7 @@ export default function CopyItemLinkButton({
   return (
     <button
       onClick={() => {
-        navigator.clipboard
-          ?.writeText(itemLinkCode(id, name))
-          .then(() => setCopied(true))
-          .catch(() => {})
+        void copyText(itemLinkCode(id, name)).then((ok) => { if (ok) setCopied(true) })
       }}
       title={
         copied
