@@ -160,6 +160,14 @@ func TestCommunityPackPatterns(t *testing.T) {
 		{"Caster Alerts", "Stand to Cast", "You must be standing to cast a spell.", true, "", 0},
 		{"Caster Alerts", "Target Unaffected", "Your target looks unaffected.", true, "", 0},
 
+		// ── Cure Alerts ─────────────────────────────────────────────────
+		// Line from Osui's log, PoEarthA 2026-12-06 (Shield of the Immaculate).
+		{"Cure Alerts", "Target Cured", "Your target has been cured.", true, "", 0},
+		{"Cure Alerts", "Target Cured", "Grimrose tells the guild, 'Your target has been cured.'", false, "", 0},
+		{"Cure Alerts", "Target Out of Range", "Your target is out of range, get closer!", true, "", 0},
+		{"Cure Alerts", "Target Out of Range", "Your target is too far away, get closer!", true, "", 0},
+		{"Cure Alerts", "No Target", "You must first select a target for this spell!", true, "", 0},
+
 		// ── Crit Alerts ─────────────────────────────────────────────────
 		{"Crit Alerts", "Critical Blast", "You deliver a critical blast! (1024)", true, "1024", 0},
 		{"Crit Alerts", "Exceptional Heal", "You perform an exceptional heal! (790)", true, "790", 0},

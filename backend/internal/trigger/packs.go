@@ -3009,6 +3009,63 @@ func CasterAlertsPack() TriggerPack {
 	}
 }
 
+// CureAlertsPack returns caster-side cure feedback. One "cured" line covers
+// every counter cure (Cure/Counteract/Abolish Disease, Cure Poison, Remove
+// Curse, Radiant Cure, clickies like Shield of the Immaculate) because the
+// server, not the spell, emits it: EQMacEmu's SE_DiseaseCounter /
+// SE_PoisonCounter / SE_CurseCounter send TARGET_CURED (string 553) only
+// when a debuff's counters reach zero and it is faded. A partial cure (e.g.
+// Counteract Disease's 8 against Diseased Cloud's 9) prints nothing, so this
+// never claims a cure that didn't happen. The failure lines are the ones that
+// eat clicks when spamming a cure on raid members.
+func CureAlertsPack() TriggerPack {
+	return TriggerPack{
+		PackName:    "Cure Alerts",
+		Description: "Cure confirmation (fires only when a disease/poison/curse is fully removed) plus out-of-range and no-target alerts for cure spam.",
+		Triggers: []Trigger{
+			{
+				// Group cures send one line per member cleared within the
+				// same tick; the short refire collapses them into one alert
+				// without hiding back-to-back single-target clicks (the
+				// fastest cure clicky recasts in 2.25s).
+				Name:               "Target Cured",
+				Enabled:            true,
+				Pattern:            `^Your target has been cured\.$`,
+				PackName:           "Cure Alerts",
+				RefireCooldownSecs: 1,
+				Actions: []Action{
+					{Type: ActionOverlayText, Text: "CURED", DurationSecs: 3, Color: "#44dd66"},
+					{Type: ActionTextToSpeech, Text: "Cured", Volume: 1.0},
+				},
+			},
+			{
+				// Spamming a click logs this once per press; the refire keeps
+				// it to one alert per burst.
+				Name:               "Target Out of Range",
+				Enabled:            true,
+				Pattern:            `^Your target is (?:out of range|too far away), get closer!$`,
+				PackName:           "Cure Alerts",
+				RefireCooldownSecs: 3,
+				Actions: []Action{
+					{Type: ActionOverlayText, Text: "OUT OF RANGE", DurationSecs: 3, Color: "#ffaa00"},
+					{Type: ActionTextToSpeech, Text: "Range", Volume: 1.0},
+				},
+			},
+			{
+				Name:               "No Target",
+				Enabled:            true,
+				Pattern:            `^You must first select a target for this spell!$`,
+				PackName:           "Cure Alerts",
+				RefireCooldownSecs: 3,
+				Actions: []Action{
+					{Type: ActionOverlayText, Text: "NO TARGET", DurationSecs: 3, Color: "#ffaa00"},
+					{Type: ActionTextToSpeech, Text: "No target", Volume: 1.0},
+				},
+			},
+		},
+	}
+}
+
 // CritAlertsPack returns crit announcement overlays with the damage/heal
 // amount spliced in via the {1} capture token.
 func CritAlertsPack() TriggerPack {
@@ -3558,6 +3615,7 @@ func AllPacks() []TriggerPack {
 	generalPacks := []TriggerPack{
 		GeneralTriggersPack(),
 		CasterAlertsPack(),
+		CureAlertsPack(),
 		CritAlertsPack(),
 		SpellBreaksPack(),
 		GroupAlertsPack(),
