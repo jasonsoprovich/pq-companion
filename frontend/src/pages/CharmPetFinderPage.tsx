@@ -14,6 +14,7 @@ import {
 import type { Zone } from '../types/zone'
 import { CHARM_CLASSES, ENCHANTER, landColor, pickDefaultSpell } from '../lib/charmFinder'
 import { matchesSearch } from '../lib/textSearch'
+import { usePersistentState } from '../hooks/usePersistentState'
 
 type SortKey =
   | 'level'
@@ -49,14 +50,26 @@ export default function CharmPetFinderPage(): React.ReactElement {
   const zoneBoxRef = useRef<HTMLDivElement>(null)
 
   const [spellOptions, setSpellOptions] = useState<CharmSpellOption[]>([])
-  const [spellID, setSpellID] = useState<number | null>(null)
+  // A manual spell pick, stored as "<class>:<spell id>" so it survives leaving
+  // the page; '' (or a pick for another class) means automatic. Automatic
+  // follows the current level, so it lands on the right charm once the active
+  // character's level loads instead of sticking with the level-60 placeholder.
+  const [storedPick, setStoredPick] = usePersistentState<string>(
+    'pq-charm-finder-spell', '', null,
+  )
 
   const [data, setData] = useState<CharmPetsResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const [hideSummoners, setHideSummoners] = useState(false)
-  const [levelSafeOnly, setLevelSafeOnly] = useState(false)
+  const [hideSummonersPref, setHideSummonersPref] = usePersistentState<'on' | 'off'>(
+    'pq-charm-finder-hide-summoners', 'off', ['on', 'off'],
+  )
+  const [levelSafePref, setLevelSafePref] = usePersistentState<'on' | 'off'>(
+    'pq-charm-finder-level-safe', 'off', ['on', 'off'],
+  )
+  const hideSummoners = hideSummonersPref === 'on'
+  const levelSafeOnly = levelSafePref === 'on'
   const [sort, setSort] = useState<SortState>({ key: 'dps', dir: 'desc' })
 
   // Seed class/level/CHA from the active character when it's a charm class.
@@ -85,26 +98,35 @@ export default function CharmPetFinderPage(): React.ReactElement {
       .catch(() => {})
   }, [])
 
-  // Load the class's charm spell line whenever the class changes, and default to
-  // the strongest castable charm.
+  // Load the class's charm spell line whenever the class changes.
   useEffect(() => {
     let cancelled = false
     getCharmSpells(classIdx)
       .then((opts) => {
-        if (cancelled) return
-        setSpellOptions(opts)
-        setSpellID((prev) =>
-          opts.some((o) => o.spell_id === prev) ? prev : pickDefaultSpell(opts, level),
-        )
+        if (!cancelled) setSpellOptions(opts)
       })
       .catch((err: Error) => setError(err.message))
     return () => {
       cancelled = true
     }
-    // level intentionally excluded: changing level shouldn't reset a manual
-    // spell choice; the default only applies on class change / first load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classIdx])
+
+  // The strongest castable charm for the current level, unless the user picked
+  // one for this class.
+  const autoSpellID = useMemo(
+    () => pickDefaultSpell(spellOptions, level),
+    [spellOptions, level],
+  )
+  const [pickClass, pickID] = storedPick.split(':')
+  const manualID =
+    pickClass === String(classIdx) &&
+    spellOptions.some((o) => o.spell_id === Number(pickID))
+      ? Number(pickID)
+      : null
+  const spellID = manualID ?? autoSpellID
+  const setSpellID = (id: number | null): void =>
+    // Picking the automatic choice clears the pin so it keeps tracking level.
+    setStoredPick(id == null || id === autoSpellID ? '' : `${classIdx}:${id}`)
 
   // Load the full zone list once so the picker is a browsable, scrollable
   // dropdown that the search box narrows client-side (instant, no round-trip).
@@ -380,8 +402,16 @@ export default function CharmPetFinderPage(): React.ReactElement {
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
-          <Check label="Hide summoners" checked={hideSummoners} onChange={setHideSummoners} />
-          <Check label="Level-safe only" checked={levelSafeOnly} onChange={setLevelSafeOnly} />
+          <Check
+            label="Hide summoners"
+            checked={hideSummoners}
+            onChange={(v) => setHideSummonersPref(v ? 'on' : 'off')}
+          />
+          <Check
+            label="Level-safe only"
+            checked={levelSafeOnly}
+            onChange={(v) => setLevelSafePref(v ? 'on' : 'off')}
+          />
         </div>
       </Section>
 
