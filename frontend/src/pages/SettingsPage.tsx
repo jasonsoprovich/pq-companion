@@ -17,7 +17,7 @@ import type { Config, LogTrimSettings } from '../types/config'
 import { DEFAULT_LOG_TRIM } from '../types/config'
 import { mergeConfigEdits } from '../lib/configMerge'
 import { OVERLAY_DEFS, itemInfoOffered } from '../lib/overlays'
-import type { LogFileInfo } from '../types/logEvent'
+import type { LogAutoTrimResult, LogFileInfo } from '../types/logEvent'
 import { applyContrast } from '../hooks/useHighContrast'
 import { applyZoom } from '../hooks/useZoom'
 import { OVERLAY_ZOOM_MAX, OVERLAY_ZOOM_MIN } from '../hooks/useOverlayZoom'
@@ -517,6 +517,7 @@ export default function SettingsPage(): React.ReactElement {
   const [eqwStatus, setEqwStatus] = useState<EqwStatus | null>(null)
 
   const [logLargeFile, setLogLargeFile] = useState(false)
+  const [lastAutoTrim, setLastAutoTrim] = useState<LogAutoTrimResult | null>(null)
   const [logFileInfo, setLogFileInfo] = useState<LogFileInfo | null>(null)
   const [logInfoLoading, setLogInfoLoading] = useState(false)
   const [cleanupState, setCleanupState] = useState<'idle' | 'running' | 'done' | 'error'>('idle')
@@ -624,7 +625,10 @@ export default function SettingsPage(): React.ReactElement {
 
     const pollLogSize = () => {
       getLogStatus()
-        .then((s) => setLogLargeFile(s.large_file))
+        .then((s) => {
+          setLogLargeFile(s.large_file)
+          setLastAutoTrim(s.last_auto_trim ?? null)
+        })
         .catch(() => null)
     }
     pollLogSize()
@@ -2294,6 +2298,38 @@ export default function SettingsPage(): React.ReactElement {
               />
               <span>MB</span>
             </div>
+            <label
+              className="flex items-center gap-2 text-xs"
+              style={{
+                color: 'var(--color-foreground)',
+                opacity: logTrim.warn_mb <= 0 ? 0.5 : 1,
+              }}
+              title={logTrim.warn_mb <= 0 ? 'Turn on the size flag above first — auto-trim runs when a log passes it' : undefined}
+            >
+              <input
+                type="checkbox"
+                checked={!!logTrim.auto && logTrim.warn_mb > 0}
+                disabled={logTrim.warn_mb <= 0}
+                onChange={(e) => setLogTrim({ auto: e.target.checked })}
+              />
+              Automatically archive &amp; trim flagged logs
+            </label>
+            {logTrim.auto && logTrim.warn_mb > 0 && (
+              <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                Any character’s log in your EQ folder that passes {logTrim.warn_mb} MB is archived and
+                trimmed to the setting above. It only runs while EverQuest is closed, at most once a
+                day per log.
+                {lastAutoTrim && (
+                  <span className="block mt-1" style={{ color: lastAutoTrim.error ? 'var(--color-destructive)' : 'var(--color-muted-foreground)' }}>
+                    Last auto-trim: {lastAutoTrim.file},{' '}
+                    {new Date(lastAutoTrim.at).toLocaleString()}
+                    {lastAutoTrim.error
+                      ? ` — failed: ${lastAutoTrim.error}`
+                      : ` — ${(lastAutoTrim.bytes_before / 1024 / 1024).toFixed(1)} MB → ${(lastAutoTrim.bytes_after / 1024 / 1024).toFixed(1)} MB`}
+                  </span>
+                )}
+              </p>
+            )}
             <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
               {logTrim.mode === 'days'
                 ? 'Melee classes log many more lines per day than casters, so a day window can still leave a large file. Switch to MB to cap the size directly.'

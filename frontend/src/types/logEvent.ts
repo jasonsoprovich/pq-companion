@@ -67,6 +67,17 @@ export interface LogTailerStatus {
   character: string
   // Log file mtime (RFC 3339), '' when the file doesn't exist.
   last_write_at: string
+  // Latest automatic Archive & Trim this session, null when none ran.
+  last_auto_trim: LogAutoTrimResult | null
+}
+
+export interface LogAutoTrimResult {
+  file: string
+  archive_path: string
+  at: string
+  bytes_before: number
+  bytes_after: number
+  error?: string
 }
 
 export interface LogFileInfo {

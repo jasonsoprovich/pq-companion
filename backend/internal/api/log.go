@@ -44,6 +44,8 @@ func (h *logHandler) status(w http.ResponseWriter, r *http.Request) {
 		Character  string `json:"character"`
 		// LastWriteAt is the log file's mtime (RFC 3339), "" when absent.
 		LastWriteAt string `json:"last_write_at"`
+		// LastAutoTrim is the latest automatic Archive & Trim this session.
+		LastAutoTrim *logparser.AutoTrimResult `json:"last_auto_trim"`
 	}
 
 	var sizeBytes int64
@@ -71,6 +73,7 @@ func (h *logHandler) status(w http.ResponseWriter, r *http.Request) {
 			}
 			return s.LastWriteAt.UTC().Format(time.RFC3339)
 		}(),
+		LastAutoTrim: logparser.LastAutoTrim(),
 	})
 }
 
@@ -148,19 +151,7 @@ func (h *logHandler) warnBytes() int64 {
 
 // trimOptions maps the configured Archive & Trim mode onto logparser options.
 func (h *logHandler) trimOptions() logparser.TrimOptions {
-	lt := h.mgr.Get().LogTrim
-	if lt.Mode == config.LogTrimModeSize {
-		mb := lt.KeepMB
-		if mb <= 0 {
-			mb = config.DefaultLogTrimKeepMB
-		}
-		return logparser.TrimOptions{KeepBytes: int64(mb) * 1024 * 1024}
-	}
-	days := lt.KeepDays
-	if days <= 0 {
-		days = config.DefaultLogTrimKeepDays
-	}
-	return logparser.TrimOptions{KeepDays: days}
+	return logparser.TrimOptionsFor(h.mgr.Get().LogTrim)
 }
 
 // cleanup handles POST /api/log/cleanup — backs up the log file and trims it

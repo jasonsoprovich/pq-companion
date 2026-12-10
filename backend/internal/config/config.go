@@ -144,6 +144,12 @@ type LogTrimSettings struct {
 	// WarnMB is the file size above which the log is flagged as large.
 	// 0 = default; a negative value disables the warning.
 	WarnMB int `yaml:"warn_mb" json:"warn_mb"`
+
+	// Auto archives and trims any character log that passes WarnMB, without
+	// the user clicking Archive & Trim. It only runs while EverQuest is
+	// closed (see logparser.RunAutoTrim). Off by default: it rewrites the
+	// user's log files.
+	Auto bool `yaml:"auto" json:"auto"`
 }
 
 // WarnBytes returns the large-log threshold in bytes, or 0 when the warning

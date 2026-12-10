@@ -1767,6 +1767,41 @@ func main() {
 		}()
 	}
 
+	// Log auto-trim: when enabled, archive & trim any character log that has
+	// passed the large-log threshold, but only while EverQuest is closed.
+	// Checked every 15 minutes so a log is handled soon after the user camps
+	// out; the first check waits a couple of minutes to stay off the startup
+	// path. Settings are re-read each tick.
+	go func() {
+		check := func() {
+			cfg := cfgMgr.Get()
+			if !cfg.LogTrim.Auto {
+				return
+			}
+			policy := logparser.AutoTrimPolicy{
+				Opts:         logparser.TrimOptionsFor(cfg.LogTrim),
+				TriggerBytes: cfg.LogTrim.WarnBytes(),
+			}
+			results, err := logparser.RunAutoTrim(cfg.EQPath, policy, time.Now())
+			for _, r := range results {
+				if r.Error == "" {
+					slog.Info("log auto-trim", "file", r.File, "archive", r.ArchivePath,
+						"bytes_before", r.BytesBefore, "bytes_after", r.BytesAfter)
+				}
+			}
+			if err != nil {
+				slog.Warn("log auto-trim failed", "err", err)
+			}
+		}
+		time.Sleep(2 * time.Minute)
+		check()
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			check()
+		}
+	}()
+
 	// Local-TTS cache retention: reclaim generated WAVs (from every local-TTS
 	// provider — Piper, Kokoro — sharing the one tts-cache dir) that have gone
 	// unused for a while (touched on every cache hit, so anything still in

@@ -695,6 +695,8 @@ export interface LogTrimSettings {
   keep_days: number
   keep_mb: number
   warn_mb: number
+  // Archive & trim logs that pass warn_mb automatically (EQ closed only).
+  auto: boolean
 }
 
 export const DEFAULT_LOG_TRIM: LogTrimSettings = {
@@ -702,6 +704,7 @@ export const DEFAULT_LOG_TRIM: LogTrimSettings = {
   keep_days: 30,
   keep_mb: 50,
   warn_mb: 75,
+  auto: false,
 }
 
 export const DEFAULT_DPS_CLASS_COLORS: DPSClassColors = {
