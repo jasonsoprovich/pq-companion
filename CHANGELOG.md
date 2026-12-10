@@ -9,6 +9,20 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.5 — 2026-12-10
+
+Back and forward now work like a browser: Alt+← / Alt+→ and your mouse's side buttons, and going back returns to the page the way you left it. Logs can also archive and trim themselves once EverQuest is closed, and a new Cure Alerts trigger pack tells you when a cure has fully landed.
+
+### Highlights
+- **Browser-style back/forward** — Alt+← and Alt+→ (and the back/forward buttons on a mouse) move through the pages you've visited.
+- **Back returns things as you left them** — going back restores the tab you had open on an item, NPC or zone, and the recipes, ingredient drill-downs and Tradeskill Leveling rows you had expanded. The Recipes page keeps its search and filters, and each recipe you open is its own Back step. Tradeskill Leveling keeps your skill range and Maelin toggle.
+- **Crafted items open on their recipe** — when only one recipe makes an item (elemental and ornate mold armor, for example), its Tradeskills tab shows that recipe already expanded.
+- **Automatic log trimming** — a new option in Settings → Logs archives and trims any character log that passes your "flag log files larger than" size, using your keep setting. It's off by default, only runs while EverQuest is closed, and trims each log at most once a day.
+- **Cure Alerts trigger pack** — alerts when the server confirms your target was fully cured ("Your target has been cured." only appears once a cure removes the whole debuff, so partial cures stay quiet), plus out-of-range and no-target alerts for cure spam.
+
+### Fixes
+- **Charm Pet Finder picked the wrong charm** — a level 65 enchanter landed on Dictate because the default was chosen before your character loaded. It now picks the right charm for your level, and remembers Hide summoners, Level-safe only and your spell choice between visits.
+
 ## v1.0.4 — 2026-12-07
 
 Item links in Chat Windows are now clickable with Zeal and open the item in the Item Info overlay. Chat windows also get an abbreviated mode and a Copy /tell option, and built-in kill counter callouts stay quiet unless you're using the Kill Counters overlay.
