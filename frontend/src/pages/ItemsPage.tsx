@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEscapeToClose } from '../hooks/useEscapeToClose'
-import { useCachedState } from '../hooks/useCachedState'
+import { useCachedState, useEntryState } from '../hooks/useCachedState'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, Copy, Filter, Search, X } from 'lucide-react'
 import ItemModelPreview from '../components/models/ItemModelPreview'
@@ -977,14 +977,14 @@ function DetailPanel({ item }: DetailPanelProps): React.ReactElement {
   const [sources, setSources] = useState<ItemSources | null>(null)
   const [quests, setQuests] = useState<ItemQuests | null>(null)
   const [holdings, setHoldings] = useState<ItemHolding[]>([])
-  const [activeTab, setActiveTab] = useState<ItemTabKey>('overview')
+  // The open tab is remembered per history entry so Back lands on it again.
+  const [activeTab, setActiveTab] = useEntryState<ItemTabKey>(`item-tab:${item?.id ?? 0}`, 'overview')
   const [copied, setCopied] = useState(false)
   const [rawOpen, setRawOpen] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
   const rawFetcher = useCallback(() => getItemRaw(item!.id), [item?.id])
 
   useEffect(() => {
-    setActiveTab('overview')
     setHoldings([])
     setQuests(null)
     if (!item) { setSources(null); return }

@@ -30,6 +30,7 @@ import { WSEvent } from '../lib/wsEvents'
 import { RecipeBody } from '../components/RecipeView'
 import RecipeSearchModal from '../components/RecipeSearchModal'
 import { usePersistentState } from '../hooks/usePersistentState'
+import { useCachedState, useEntryState } from '../hooks/useCachedState'
 
 const CHAR_KEY = 'tsLevelCharId'
 const SKILL_KEY = 'tsLevelSkill'
@@ -65,12 +66,14 @@ export default function TradeskillLevelingPage(): React.ReactElement {
   const [tsId, setTsId] = useState<number | null>(null)
 
   const [charSkills, setCharSkills] = useState<TradeskillView[] | null>(null)
-  const [start, setStart] = useState<number | ''>('')
-  const [target, setTarget] = useState<number | ''>('')
+  // Skill window + Maelin survive leaving the page, so opening a recipe or an
+  // ingredient and pressing Back returns to the same plan.
+  const [start, setStart] = useCachedState<number | ''>('leveling.start', '')
+  const [target, setTarget] = useCachedState<number | ''>('leveling.target', '')
   const [mode, setMode] = usePersistentState<TradeskillMode>(
     'pq-tab:tradeskill-leveling', 'recommended', ['recommended', 'custom'],
   )
-  const [maelin, setMaelin] = useState(false)
+  const [maelin, setMaelin] = useCachedState('leveling.maelin', false)
 
   // Custom path: the saved recipes for the selected discipline (global, shared
   // across characters), sorted by trivial server-side. Reloaded whenever the
@@ -150,11 +153,18 @@ export default function TradeskillLevelingPage(): React.ReactElement {
   // Prefill the skill window from the export whenever the character or
   // discipline changes (once the skills have loaded). Manual edits stick until
   // the next change.
+  // The last prefill is cached alongside start/target: remounting the page
+  // (Back from a recipe) reloads the same skills, and re-prefilling then would
+  // wipe the user's manual edits.
+  const [prefilledFor, setPrefilledFor] = useCachedState('leveling.prefilledFor', '')
   useEffect(() => {
     if (charSkills == null || tsId == null) return
+    const k = `${charId}:${tsId}:${exportSkill}:${cap}`
+    if (k === prefilledFor) return
+    setPrefilledFor(k)
     setStart(exportSkill)
     setTarget(cap > 0 ? cap : FALLBACK_TARGET)
-  }, [charSkills, tsId, exportSkill, cap])
+  }, [charSkills, charId, tsId, exportSkill, cap, prefilledFor, setPrefilledFor, setStart, setTarget])
 
   function selectChar(id: number) {
     setCharId(id)
@@ -544,24 +554,28 @@ function StageRow({ stage, subCombines, last }: {
   subCombines?: Record<string, SubCombineInfo>
   last: boolean
 }): React.ReactElement {
-  const [expanded, setExpanded] = useState(false)
+  // Remembered per history entry so Back returns with the same stages open.
+  const [expanded, setExpanded] = useEntryState(
+    `leveling-stage:${stage.recipe_id}:${stage.from_skill}`,
+    false,
+  )
   const [detail, setDetail] = useState<RecipeDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState(false)
 
-  function toggle() {
-    if (expanded) {
-      setExpanded(false)
-      return
-    }
-    setExpanded(true)
-    if (detail) return
+  useEffect(() => {
+    if (!expanded || detail || detailLoading || detailError) return
     setDetailLoading(true)
-    setDetailError(false)
     getRecipe(stage.recipe_id)
       .then((r) => setDetail(r))
       .catch(() => setDetailError(true))
       .finally(() => setDetailLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, stage.recipe_id])
+
+  function toggle() {
+    if (!expanded) setDetailError(false) // re-expanding retries a failed load
+    setExpanded(!expanded)
   }
 
   const rowBorder = { borderBottom: last && !expanded ? 'none' : '1px solid var(--color-border)' }

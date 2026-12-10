@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useCachedState } from '../hooks/useCachedState'
 import { Search, Star, X } from 'lucide-react'
 import {
   searchRecipes,
@@ -29,11 +30,13 @@ interface SearchPaneProps {
 }
 
 function SearchPane({ selectedId, onSelect }: SearchPaneProps): React.ReactElement {
-  const [query, setQuery] = useState('')
-  const [tradeskill, setTradeskill] = useState(-1)
-  const [trivialMin, setTrivialMin] = useState('')
-  const [trivialMax, setTrivialMax] = useState('')
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  // Search + filters survive leaving the page, so Back from a recipe's
+  // ingredient item returns to the same list (issue #9 pattern).
+  const [query, setQuery] = useCachedState('recipes.query', '')
+  const [tradeskill, setTradeskill] = useCachedState('recipes.tradeskill', -1)
+  const [trivialMin, setTrivialMin] = useCachedState('recipes.trivialMin', '')
+  const [trivialMax, setTrivialMax] = useCachedState('recipes.trivialMax', '')
+  const [favoritesOnly, setFavoritesOnly] = useCachedState('recipes.favoritesOnly', false)
   const [skills, setSkills] = useState<RecipeTradeskillCount[]>([])
   const [items, setItems] = useState<RecipeSummary[]>([])
   const [total, setTotal] = useState(0)
@@ -354,18 +357,33 @@ export default function RecipesPage(): React.ReactElement {
   const [selected, setSelected] = useState<RecipeSummary | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
 
+  // Selection is driven by the URL (?select=id) so each pick is its own history
+  // entry and Back returns to the recipe you were on — same as Items/NPCs.
   useEffect(() => {
     const id = Number(searchParams.get('select'))
-    if (!id) return
+    if (!id) {
+      setSelected(null)
+      return
+    }
+    if (selected?.id === id) return // already showing it (set on click)
+    let cancelled = false
     getRecipe(id)
-      .then(setSelected)
+      .then((r) => { if (!cancelled) setSelected(r) })
       .catch(() => {/* ignore */})
-      .finally(() => setSearchParams({}, { replace: true }))
-  }, [searchParams, setSearchParams])
+    return () => { cancelled = true }
+  }, [searchParams, selected])
+
+  const handleSelect = useCallback(
+    (recipe: RecipeSummary) => {
+      setSelected(recipe)
+      setSearchParams({ select: String(recipe.id) })
+    },
+    [setSearchParams],
+  )
 
   return (
     <div className="flex h-full" style={{ backgroundColor: 'var(--color-background)' }}>
-      <SearchPane selectedId={selected?.id ?? null} onSelect={setSelected} />
+      <SearchPane selectedId={selected?.id ?? null} onSelect={handleSelect} />
       <DetailPanel recipe={selected} />
     </div>
   )

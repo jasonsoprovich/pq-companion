@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useCachedState } from '../hooks/useCachedState'
+import { useCachedState, useEntryState } from '../hooks/useCachedState'
 import { useActiveCharacterLevel } from '../hooks/useActiveCharacterLevel'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, Copy, Search, X, Bell } from 'lucide-react'
@@ -827,7 +827,8 @@ function DetailPanel({ npc }: DetailPanelProps): React.ReactElement {
   const [zealCopied, setZealCopied] = useState<string | null>(null)
   const [bulkCopied, setBulkCopied] = useState<number | null>(null)
   const [rawOpen, setRawOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<NPCTabKey>('overview')
+  // The open tab is remembered per history entry so Back lands on it again.
+  const [activeTab, setActiveTab] = useEntryState<NPCTabKey>(`npc-tab:${npc?.id ?? 0}`, 'overview')
   const rawFetcher = useCallback(() => getNPCRaw(npc!.id), [npc?.id])
   const charLevel = useActiveCharacterLevel()
   // Gear Upgrade Finder scores for every drop (regular and zone-wide).

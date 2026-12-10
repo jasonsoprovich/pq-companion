@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useCachedState } from '../hooks/useCachedState'
+import { useCachedState, useEntryState } from '../hooks/useCachedState'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown, ArrowUp, CheckCircle2, Circle, Flag, Search, X,
@@ -1528,16 +1528,13 @@ interface DetailPanelProps {
 }
 
 function DetailPanel({ zone }: DetailPanelProps): React.ReactElement {
-  const [activeTab, setActiveTab] = useState<TabKey>('overview')
+  // The open tab is remembered per history entry so Back lands on it again.
+  const [activeTab, setActiveTab] = useEntryState<TabKey>(`zone-tab:${zone?.id ?? 0}`, 'overview')
   // Hide the Map tab for zones with no geometry (instanced copies, and any
   // build shipped without maps.db) rather than offering a dead tab.
   const hasMap = useHasMap(zone?.short_name)
   const [rawOpen, setRawOpen] = useState(false)
   const rawFetcher = useCallback(() => getZoneRaw(zone!.id), [zone?.id])
-
-  useEffect(() => {
-    setActiveTab('overview')
-  }, [zone?.id])
 
   if (!zone) {
     return (

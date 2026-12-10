@@ -59,5 +59,45 @@ export function useHistoryNav() {
     }
   }, [navigate])
 
+  // Browser-style shortcuts: Alt+Left / Alt+Right and the mouse's side
+  // (back/forward) buttons. Skipped when something else already handled the
+  // event — e.g. a keybind-capture field recording Alt+Left as a hotkey.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        goBack()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        goForward()
+      }
+    }
+    // Mouse buttons 3/4 are the thumb back/forward buttons. Act on mouseup
+    // (what browsers do) and swallow the mousedown so nothing else treats it as
+    // a click.
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 3 || e.button === 4) e.preventDefault()
+    }
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.defaultPrevented) return
+      if (e.button === 3) {
+        e.preventDefault()
+        goBack()
+      } else if (e.button === 4) {
+        e.preventDefault()
+        goForward()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('mouseup', onMouseUp)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+  }, [goBack, goForward])
+
   return { canGoBack, canGoForward, goBack, goForward }
 }

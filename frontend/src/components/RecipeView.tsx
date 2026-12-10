@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useAppNavigate } from '../hooks/useAppNavigate'
+import { useEntryState } from '../hooks/useCachedState'
 import { ChevronDown, ChevronRight, Hammer, Check, Map as MapIcon } from 'lucide-react'
 import { getRecipe, getItemSources } from '../services/api'
 import { tradeskillLabel } from '../lib/enumsCache'
@@ -112,6 +113,8 @@ function HaveBadge({ entry, holdings }: { entry: RecipeEntry; holdings: ItemHold
 interface EntryRowProps {
   entry: RecipeEntry
   depth: number
+  // Id of the recipe this row belongs to — scopes the remembered expand state.
+  parentRecipeId: number
   onNavigate?: () => void
   // Where the player holds this item, and whether that lookup has resolved —
   // undefined holdingsMap means "not shown" (loading, unsupported role, or
@@ -121,9 +124,14 @@ interface EntryRowProps {
 
 // One container/component/product line. Components that are themselves craftable
 // can be expanded in place to reveal the sub-recipe that produces them.
-function EntryRow({ entry, depth, onNavigate, holdingsMap }: EntryRowProps): React.ReactElement {
+function EntryRow({ entry, depth, parentRecipeId, onNavigate, holdingsMap }: EntryRowProps): React.ReactElement {
   const navigate = useAppNavigate()
-  const [expanded, setExpanded] = useState(false)
+  // Expand state and the picked producer recipe live on the history entry, so
+  // drilling into an ingredient's item page and pressing Back returns to the
+  // same drill-down instead of a collapsed recipe.
+  const drillKey = `recipe-drill:${parentRecipeId}:${entry.item_id}`
+  const [expanded, setExpanded] = useEntryState(drillKey, false)
+  const [pickedId, setPickedId] = useEntryState<number | null>(`${drillKey}:pick`, null)
   const [sub, setSub] = useState<RecipeDetail | null>(null)
   const [choices, setChoices] = useState<ItemTradeskillEntry[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -144,15 +152,11 @@ function EntryRow({ entry, depth, onNavigate, holdingsMap }: EntryRowProps): Rea
       .finally(() => setLoading(false))
   }
 
-  function toggle() {
-    if (expanded) {
-      setExpanded(false)
-      return
-    }
-    setExpanded(true)
-    if (sub || choices) return
-    // Find which recipe(s) produce this item. One producer expands directly;
-    // several let the user pick which to drill into.
+  // Lazy-load on expand (including an expand restored from history). Find
+  // which recipe(s) produce this item: one producer expands directly; several
+  // let the user pick which to drill into, unless they already picked one.
+  useEffect(() => {
+    if (!expanded || !canExpand || sub || choices || loading || error) return
     setLoading(true)
     setError(false)
     getItemSources(entry.item_id)
@@ -160,6 +164,8 @@ function EntryRow({ entry, depth, onNavigate, holdingsMap }: EntryRowProps): Rea
         const producers = s.tradeskills.filter((t) => t.role === 'product')
         if (producers.length === 1) {
           loadRecipe(producers[0].recipe_id)
+        } else if (pickedId != null && producers.some((p) => p.recipe_id === pickedId)) {
+          loadRecipe(pickedId)
         } else {
           setChoices(producers)
           setLoading(false)
@@ -169,6 +175,12 @@ function EntryRow({ entry, depth, onNavigate, holdingsMap }: EntryRowProps): Rea
         setError(true)
         setLoading(false)
       })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded])
+
+  function toggle() {
+    if (!expanded) setError(false) // re-expanding retries a failed load
+    setExpanded(!expanded)
   }
 
   function goToItem() {
@@ -252,7 +264,10 @@ function EntryRow({ entry, depth, onNavigate, holdingsMap }: EntryRowProps): Rea
               {choices.map((c) => (
                 <button
                   key={c.recipe_id}
-                  onClick={() => loadRecipe(c.recipe_id)}
+                  onClick={() => {
+                    setPickedId(c.recipe_id)
+                    loadRecipe(c.recipe_id)
+                  }}
                   className="block w-full truncate py-0.5 text-left text-sm underline decoration-dotted"
                   style={{ color: 'var(--color-primary)' }}
                 >
@@ -277,11 +292,12 @@ interface EntrySectionProps {
   title: string
   entries: RecipeEntry[]
   depth: number
+  parentRecipeId: number
   onNavigate?: () => void
   holdingsMap?: Map<number, ItemHolding[]>
 }
 
-function EntrySection({ title, entries, depth, onNavigate, holdingsMap }: EntrySectionProps): React.ReactElement | null {
+function EntrySection({ title, entries, depth, parentRecipeId, onNavigate, holdingsMap }: EntrySectionProps): React.ReactElement | null {
   if (entries.length === 0) return null
   return (
     <div>
@@ -294,7 +310,14 @@ function EntrySection({ title, entries, depth, onNavigate, holdingsMap }: EntryS
         )}
       </div>
       {entries.map((e, i) => (
-        <EntryRow key={`${e.item_id}-${i}`} entry={e} depth={depth} onNavigate={onNavigate} holdingsMap={holdingsMap} />
+        <EntryRow
+          key={`${e.item_id}-${i}`}
+          entry={e}
+          depth={depth}
+          parentRecipeId={parentRecipeId}
+          onNavigate={onNavigate}
+          holdingsMap={holdingsMap}
+        />
       ))}
     </div>
   )
@@ -363,11 +386,18 @@ export function RecipeBody({ recipe, depth = 0, onNavigate }: RecipeBodyProps): 
           </span>
         )}
       </div>
-      <EntrySection title="Containers" entries={recipe.containers} depth={depth} onNavigate={onNavigate} />
+      <EntrySection
+        title="Containers"
+        entries={recipe.containers}
+        depth={depth}
+        parentRecipeId={recipe.id}
+        onNavigate={onNavigate}
+      />
       <EntrySection
         title="Components"
         entries={recipe.components}
         depth={depth}
+        parentRecipeId={recipe.id}
         onNavigate={onNavigate}
         holdingsMap={holdingsInfo?.configured ? holdingsInfo.map : undefined}
       />
@@ -409,7 +439,13 @@ export function RecipeBody({ recipe, depth = 0, onNavigate }: RecipeBodyProps): 
           </div>
         </div>
       )}
-      <EntrySection title="Yields" entries={recipe.products} depth={depth} onNavigate={onNavigate} />
+      <EntrySection
+        title="Yields"
+        entries={recipe.products}
+        depth={depth}
+        parentRecipeId={recipe.id}
+        onNavigate={onNavigate}
+      />
       {shoppingIds && (
         <ItemShoppingRoutePanel
           itemIds={shoppingIds}
@@ -425,32 +461,39 @@ export function RecipeBody({ recipe, depth = 0, onNavigate }: RecipeBodyProps): 
 
 interface RecipeRowProps {
   entry: ItemTradeskillEntry
+  // Start expanded on a fresh visit (the item's only producing recipe).
+  defaultExpanded?: boolean
   onNavigate?: () => void
 }
 
 // An expandable recipe line in the item Tradeskills tab: shows the recipe name,
 // discipline, trivial, a favorite star and a link into the recipe browser. On
 // expand it lazily fetches the full recipe and renders its ingredients.
-function RecipeRow({ entry, onNavigate }: RecipeRowProps): React.ReactElement {
+function RecipeRow({ entry, defaultExpanded = false, onNavigate }: RecipeRowProps): React.ReactElement {
   const navigate = useAppNavigate()
-  const [expanded, setExpanded] = useState(false)
+  // Remembered per history entry so Back returns with the same rows open.
+  const [expanded, setExpanded] = useEntryState(
+    `recipe-row:${entry.role}:${entry.recipe_id}`,
+    defaultExpanded,
+  )
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
 
-  function toggle() {
-    if (expanded) {
-      setExpanded(false)
-      return
-    }
-    setExpanded(true)
-    if (recipe) return
+  // Lazy-load on expand, including an expand that's restored or defaulted.
+  useEffect(() => {
+    if (!expanded || recipe || loading || error) return
     setLoading(true)
-    setError(false)
     getRecipe(entry.recipe_id)
       .then(setRecipe)
       .catch(() => setError(true))
       .finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, entry.recipe_id])
+
+  function toggle() {
+    if (!expanded) setError(false) // re-expanding retries a failed load
+    setExpanded(!expanded)
   }
 
   return (
@@ -516,6 +559,8 @@ interface ItemTradeskillsTabProps {
  * Shared Tradeskills tab for item-detail views (the items page detail panel and
  * the item-detail modal). Lists recipes that produce or consume the item; each
  * row expands to the full recipe with clickable ingredients and a favorite star.
+ * When exactly one recipe produces the item (a mold-crafted armor piece, say),
+ * that recipe opens expanded — it's the only thing worth looking at.
  */
 export function ItemTradeskillsTab({ entries, onNavigate }: ItemTradeskillsTabProps): React.ReactElement {
   if (entries.length === 0) {
@@ -531,7 +576,12 @@ export function ItemTradeskillsTab({ entries, onNavigate }: ItemTradeskillsTabPr
             Produced by
           </div>
           {products.map((ts) => (
-            <RecipeRow key={ts.recipe_id} entry={ts} onNavigate={onNavigate} />
+            <RecipeRow
+              key={ts.recipe_id}
+              entry={ts}
+              defaultExpanded={products.length === 1}
+              onNavigate={onNavigate}
+            />
           ))}
         </div>
       )}

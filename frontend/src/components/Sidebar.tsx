@@ -184,7 +184,7 @@ export default function Sidebar({ onSearchClick }: SidebarProps): React.ReactEle
             disabled={!canGoBack}
             className="flex h-[30px] w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--color-surface-3) disabled:opacity-30 disabled:cursor-not-allowed"
             style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}
-            title="Go back"
+            title="Go back (Alt+←)"
           >
             <ChevronLeft size={13} style={{ color: 'var(--color-muted)' }} />
           </button>
@@ -193,7 +193,7 @@ export default function Sidebar({ onSearchClick }: SidebarProps): React.ReactEle
             disabled={!canGoForward}
             className="flex h-[30px] w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-(--color-surface-3) disabled:opacity-30 disabled:cursor-not-allowed"
             style={{ border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}
-            title="Go forward"
+            title="Go forward (Alt+→)"
           >
             <ChevronRight size={13} style={{ color: 'var(--color-muted)' }} />
           </button>
