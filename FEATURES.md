@@ -2543,6 +2543,26 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.5 — Browser-style back/forward, auto log trim, Cure Alerts
+
+- **Back/forward** — Alt+← / Alt+→ and the mouse side buttons step
+  through visited pages. UI state is kept per history entry, so Back
+  restores the open Item/NPC/Zone tab, expanded recipe rows and
+  ingredient drill-downs, and Tradeskill Leveling's expanded stages,
+  skill range and Maelin toggle.
+- **Recipes page** — each opened recipe is its own history entry;
+  search and filters persist across visits.
+- **Item Tradeskills tab** opens the recipe expanded when only one
+  recipe produces the item (mold-crafted armor).
+- **Automatic Archive & Trim** — optional (off by default): any
+  character log past the large-log threshold is archived and trimmed
+  to the keep setting, only while eqgame.exe isn't running, at most
+  once a day per log.
+- **Cure Alerts pack** — alerts on the server's "Your target has been
+  cured." (full cures only), plus out-of-range / no-target alerts.
+- **Charm Pet Finder** picks the right charm for the character's level
+  and remembers its toggles and spell choice.
+
 ## v1.0.4 — Clickable chat item links, abbreviated chat, quiet kill counters
 
 - **Chat Windows: item links** — with Zeal, item links in chat are exact
