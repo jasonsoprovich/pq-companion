@@ -69,9 +69,13 @@ function AlertCard({
   entry,
   styleDefaults,
   pinned = false,
+  fallbackAlign,
 }: {
   entry: AlertEntry
   styleDefaults: OverlayTextStyleDefaults | null
+  // Alignment when neither the trigger nor the global default sets one
+  // (the built-in 'left' otherwise). See stackFallbackAlign.
+  fallbackAlign?: OverlayTextAlign
   // Pinned stacks drop the padding so the text's corner stays on the exact
   // point the user dragged the test card to.
   pinned?: boolean
@@ -97,7 +101,12 @@ function AlertCard({
   // Style resolves per-action override → global default → built-in look.
   const overlayAction = entry.event.actions.find((a) => a.type === 'overlay_text')
   const text = overlayAction?.text || entry.event.trigger_name
-  const { color, glowColor, fontFamily, fontSize, align } = resolveOverlayTextStyle(overlayAction, styleDefaults)
+  const style = resolveOverlayTextStyle(overlayAction, styleDefaults)
+  const { color, glowColor, fontFamily, fontSize } = style
+  const align =
+    fallbackAlign && !overlayAction?.align && !styleDefaults?.default_overlay_text_align
+      ? fallbackAlign
+      : style.align
 
   // Live trigger alerts render as text-only — no card background or border —
   // so they don't block the gameplay view. A dark text shadow gives enough
@@ -616,9 +625,18 @@ export default function TriggerOverlayWindowPage(): React.ReactElement {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [testAlert, endSession])
 
+  // With no default position the stack sits mid-screen, and an alignment
+  // nobody set means the classic centered column: each alert centered under
+  // the last. The built-in 'left' is an anchor rule for alerts placed at a
+  // point; applied here it lined a burst of alerts up on their left edges
+  // in the middle of the screen.
+  const stackFallbackAlign: OverlayTextAlign | undefined = defaultPos ? undefined : 'center'
+
   // The global default alignment, resolved once for the stack container.
   // Per-trigger overrides are applied per card inside AlertCard.
-  const defaultAlign = resolveOverlayTextStyle(null, styleDefaults).align
+  const defaultAlign = styleDefaults?.default_overlay_text_align
+    ? resolveOverlayTextStyle(null, styleDefaults).align
+    : stackFallbackAlign ?? resolveOverlayTextStyle(null, styleDefaults).align
 
   // Alerts with a pinned per-trigger position are positioned against the
   // viewport and must not live inside the default stack container (see the
@@ -741,7 +759,12 @@ export default function TriggerOverlayWindowPage(): React.ReactElement {
         }
       >
         {stackAlerts.map((entry) => (
-          <AlertCard key={entry.id} entry={entry} styleDefaults={styleDefaults} />
+          <AlertCard
+            key={entry.id}
+            entry={entry}
+            styleDefaults={styleDefaults}
+            fallbackAlign={stackFallbackAlign}
+          />
         ))}
       </div>
       {testAlert && (
