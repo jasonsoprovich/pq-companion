@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 )
 
 // Config holds all user-configurable settings.
@@ -2161,11 +2163,11 @@ func (m *Manager) Path() string { return m.path }
 
 // defaultPath returns ~/.pq-companion/config.yaml.
 func defaultPath() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".pq-companion", "config.yaml"), nil
+	return filepath.Join(home, "config.yaml"), nil
 }
 
 // DefaultExpiredKeepMins is how long a kept-expired timer lingers when the

@@ -174,6 +174,25 @@ func rewriteTriggerSoundPaths(dbPath string, remap map[string]string) error {
 	if len(remap) == 0 {
 		return nil
 	}
+	return rewriteTriggerSoundPathsFn(dbPath, remapMapper(remap))
+}
+
+// soundMapper returns the new path for a sound_path value, and whether it
+// changes. Lets the exact-match import remap and the prefix-based portable
+// relocation share one walker.
+type soundMapper func(string) (string, bool)
+
+func remapMapper(remap map[string]string) soundMapper {
+	return func(p string) (string, bool) {
+		n, ok := remap[p]
+		return n, ok && n != p
+	}
+}
+
+// rewriteTriggerSoundPathsFn applies fn to every sound_path in the triggers
+// table. All row updates commit in one transaction, so a failure leaves the
+// table as it was.
+func rewriteTriggerSoundPathsFn(dbPath string, fn soundMapper) error {
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(30000)", dbPath)
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -197,8 +216,8 @@ func rewriteTriggerSoundPaths(dbPath string, remap map[string]string) error {
 		if err := rows.Scan(&id, &actions, &timerAlerts); err != nil {
 			continue
 		}
-		newActions, changedA := rewriteJSONSoundPaths(actions, remap)
-		newTimerAlerts, changedT := rewriteJSONSoundPaths(timerAlerts, remap)
+		newActions, changedA := rewriteJSONSoundPathsFn(actions, fn)
+		newTimerAlerts, changedT := rewriteJSONSoundPathsFn(timerAlerts, fn)
 		if changedA || changedT {
 			updates = append(updates, rowUpdate{id, newActions, newTimerAlerts})
 		}
@@ -209,21 +228,33 @@ func rewriteTriggerSoundPaths(dbPath string, remap map[string]string) error {
 	}
 	rows.Close()
 
+	if len(updates) == 0 {
+		return nil
+	}
+	tx, err := conn.Begin()
+	if err != nil {
+		return err
+	}
 	for _, u := range updates {
-		if _, err := conn.Exec(`UPDATE triggers SET actions = ?, timer_alerts = ? WHERE id = ?`,
+		if _, err := tx.Exec(`UPDATE triggers SET actions = ?, timer_alerts = ? WHERE id = ?`,
 			u.actions, u.timerAlerts, u.id); err != nil {
+			_ = tx.Rollback()
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 func rewriteJSONSoundPaths(raw string, remap map[string]string) (string, bool) {
+	return rewriteJSONSoundPathsFn(raw, remapMapper(remap))
+}
+
+func rewriteJSONSoundPathsFn(raw string, fn soundMapper) (string, bool) {
 	var v any
 	if err := json.Unmarshal([]byte(raw), &v); err != nil {
 		return raw, false
 	}
-	if !rewriteSoundPathsInPlace(v, remap) {
+	if !mapSoundPathsInPlace(v, fn) {
 		return raw, false
 	}
 	out, err := json.Marshal(v)
@@ -243,6 +274,10 @@ func rewriteSoundPathsInConfig(cfg config.Config, remap map[string]string) (conf
 	if len(remap) == 0 {
 		return cfg, false, nil
 	}
+	return rewriteSoundPathsInConfigFn(cfg, remapMapper(remap))
+}
+
+func rewriteSoundPathsInConfigFn(cfg config.Config, fn soundMapper) (config.Config, bool, error) {
 	data, err := yaml.Marshal(&cfg)
 	if err != nil {
 		return cfg, false, err
@@ -251,7 +286,7 @@ func rewriteSoundPathsInConfig(cfg config.Config, remap map[string]string) (conf
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return cfg, false, err
 	}
-	if !rewriteSoundPathsInPlace(raw, remap) {
+	if !mapSoundPathsInPlace(raw, fn) {
 		return cfg, false, nil
 	}
 	rewritten, err := yaml.Marshal(raw)
@@ -270,26 +305,30 @@ func rewriteSoundPathsInConfig(cfg config.Config, remap map[string]string) (conf
 // path. Mutates maps in place (maps are reference types) and reports whether
 // anything changed.
 func rewriteSoundPathsInPlace(v any, remap map[string]string) bool {
+	return mapSoundPathsInPlace(v, remapMapper(remap))
+}
+
+func mapSoundPathsInPlace(v any, fn soundMapper) bool {
 	changed := false
 	switch t := v.(type) {
 	case map[string]any:
 		for k, val := range t {
 			if k == "sound_path" {
 				if s, ok := val.(string); ok {
-					if newPath, found := remap[s]; found && newPath != s {
+					if newPath, ok := fn(s); ok {
 						t[k] = newPath
 						changed = true
 					}
 				}
 				continue
 			}
-			if rewriteSoundPathsInPlace(val, remap) {
+			if mapSoundPathsInPlace(val, fn) {
 				changed = true
 			}
 		}
 	case []any:
 		for _, item := range t {
-			if rewriteSoundPathsInPlace(item, remap) {
+			if mapSoundPathsInPlace(item, fn) {
 				changed = true
 			}
 		}

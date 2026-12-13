@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/config"
 )
 
@@ -33,11 +34,11 @@ import (
 // always writable. The legacy location is migrated on startup; see
 // MigrateLegacyDir.
 func DefaultBackupDir() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
 		return "", fmt.Errorf("home dir: %w", err)
 	}
-	return filepath.Join(home, ".pq-companion", "backups"), nil
+	return filepath.Join(home, "backups"), nil
 }
 
 // Manager handles backup creation, restoration, and deletion.
@@ -58,7 +59,7 @@ type Manager struct {
 // returns a ready Manager. Backup archives are stored in
 // ~/.pq-companion/backups/ — see DefaultBackupDir for the rationale.
 func NewManager(cfgMgr *config.Manager) (*Manager, error) {
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
 		return nil, fmt.Errorf("home dir: %w", err)
 	}
@@ -66,7 +67,7 @@ func NewManager(cfgMgr *config.Manager) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewManagerAt(cfgMgr, filepath.Join(home, ".pq-companion"), backupDir)
+	return NewManagerAt(cfgMgr, home, backupDir)
 }
 
 // NewManagerAt is like NewManager but uses explicit directories.  baseDir is

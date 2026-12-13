@@ -21,6 +21,7 @@ import (
 
 	"github.com/jasonsoprovich/pq-companion/backend/internal/api"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/appbackup"
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/applog"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/backfill"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/backup"
@@ -138,8 +139,7 @@ func main() {
 	// loaded here would hold pre-import values and the first Update() call
 	// would silently overwrite the just-imported file. Set-aside files get a
 	// .prereset/.preimport suffix for recovery.
-	if home, hErr := os.UserHomeDir(); hErr == nil {
-		appHome := filepath.Join(home, ".pq-companion")
+	if appHome, hErr := apphome.Dir(); hErr == nil {
 		userDBPath := filepath.Join(appHome, "user.db")
 		backupsDir := filepath.Join(appHome, "backups")
 		configPath := filepath.Join(appHome, "config.yaml")
@@ -160,6 +160,16 @@ func main() {
 			slog.Error("apply pending app import", "err", err)
 		} else if applied {
 			slog.Info("applied pending app-state import; swapped user.db, backups dir, and config.yaml")
+		}
+
+		// A portable home may have moved since the last launch (folder
+		// renamed, new PC, or seeded by the first-run import): point custom
+		// sound paths that lived under the old home at the new one. After
+		// the pending reset/import above, before config.Load below.
+		if apphome.Portable() {
+			if err := appbackup.RelocateHome(appHome, userDBPath, configPath); err != nil {
+				slog.Error("relocate portable home", "err", err)
+			}
 		}
 	}
 
@@ -230,19 +240,19 @@ func main() {
 
 	// Trigger store: uses the same user.db as the backup manager but opens its
 	// own connection (WAL mode handles concurrent access safely).
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
-		slog.Error("get home dir", "err", err)
+		slog.Error("get app home dir", "err", err)
 		os.Exit(1)
 	}
-	triggerStore, err := trigger.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	triggerStore, err := trigger.OpenStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Error("open trigger store", "err", err)
 		os.Exit(1)
 	}
 	defer triggerStore.Close()
 
-	charStore, err := character.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	charStore, err := character.OpenStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Error("open character store", "err", err)
 		os.Exit(1)
@@ -252,7 +262,7 @@ func main() {
 	// Player tracker: persists every /who row to user.db so the user can
 	// build a history of players they've encountered. Non-fatal — failing
 	// here only disables the Players page; the rest of the app runs fine.
-	playerStore, err := players.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	playerStore, err := players.OpenStore(filepath.Join(home, "user.db"))
 	var playersConsumer *players.Consumer
 	if err != nil {
 		slog.Warn("open player tracker (disabled)", "err", err)
@@ -264,7 +274,7 @@ func main() {
 	// Chat history: persists player chat across tells + guild/raid/group/ooc/
 	// auction/shout and named channels so the user can browse history. Non-fatal
 	// — failing here only disables the Chat History page.
-	chatStore, err := chat.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	chatStore, err := chat.OpenStore(filepath.Join(home, "user.db"))
 	var chatConsumer *chat.Consumer
 	if err != nil {
 		slog.Warn("open chat history (disabled)", "err", err)
@@ -275,7 +285,7 @@ func main() {
 
 	// Loot tracker: persists "has looted" lines into a searchable feed.
 	// Non-fatal — failing here only disables the Loot Tracker page.
-	lootStore, err := loot.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	lootStore, err := loot.OpenStore(filepath.Join(home, "user.db"))
 	var lootConsumer *loot.Consumer
 	if err != nil {
 		slog.Warn("open loot tracker (disabled)", "err", err)
@@ -287,7 +297,7 @@ func main() {
 	// Kill tracker: persists every kill the log shows (Kill Log) and stores
 	// the user's kill counters. Non-fatal — failing here disables the Kill
 	// Log and leaves counters in memory only.
-	killStore, err := killtracker.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	killStore, err := killtracker.OpenStore(filepath.Join(home, "user.db"))
 	var killLogger *killtracker.Logger
 	if err != nil {
 		slog.Warn("open kill tracker (disabled)", "err", err)
@@ -309,7 +319,7 @@ func main() {
 	// Skill tracker: persists each character's skill values from "You have
 	// become better at X! (N)" lines. Non-fatal — failing here only disables
 	// the character Skills tab.
-	skillsStore, err := skills.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	skillsStore, err := skills.OpenStore(filepath.Join(home, "user.db"))
 	var skillsConsumer *skills.Consumer
 	if err != nil {
 		slog.Warn("open skill tracker (disabled)", "err", err)
@@ -322,7 +332,7 @@ func main() {
 	// skill milestones (backfillable from the log) plus periodic coin/totals
 	// snapshots from Zeal exports (not backfillable). Non-fatal — failing
 	// here only disables the Character Info Recap tab.
-	progressStore, err := progress.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	progressStore, err := progress.OpenStore(filepath.Join(home, "user.db"))
 	var progressConsumer *progress.Consumer
 	if err != nil {
 		slog.Warn("open progression tracker (disabled)", "err", err)
@@ -334,7 +344,7 @@ func main() {
 	// Stat snapshots: parses Zeal's /mystats output blocks out of the log and
 	// stores each as a comparable snapshot. Non-fatal — failing here only
 	// disables the Character Info stat-snapshot view.
-	mystatsStore, err := mystats.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	mystatsStore, err := mystats.OpenStore(filepath.Join(home, "user.db"))
 	var mystatsConsumer *mystats.Consumer
 	if err != nil {
 		slog.Warn("open stat snapshots (disabled)", "err", err)
@@ -347,7 +357,7 @@ func main() {
 	// is loaded from quarm.db keyring_data once at startup (read-only data).
 	// Non-fatal — failing here only disables the Keyring section in the Key
 	// Tracker page.
-	keyringStore, err := keyring.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	keyringStore, err := keyring.OpenStore(filepath.Join(home, "user.db"))
 	var (
 		keyringConsumer *keyring.Consumer
 		keyringMaster   []keyring.MasterEntry
@@ -378,7 +388,7 @@ func main() {
 
 	// PoP flagging tracker: persists per-character planar-progression state.
 	// Non-fatal — failing here only disables the PoP Flags page.
-	popflagStore, err := popflag.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	popflagStore, err := popflag.OpenStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Warn("open pop flag tracker (disabled)", "err", err)
 		popflagStore = nil
@@ -391,14 +401,14 @@ func main() {
 	// User-authored map markers (phase 4c). In user.db, not maps.db: maps.db is a
 	// shipped read-only artifact replaced by every app update, so markers written
 	// there would be destroyed on the next release.
-	mapAnnotations, err := maps.OpenAnnotationStore(filepath.Join(home, ".pq-companion", "user.db"))
+	mapAnnotations, err := maps.OpenAnnotationStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Error("open map annotation store", "err", err)
 		os.Exit(1)
 	}
 	defer mapAnnotations.Close()
 
-	blockbuffStore, err := blockbuff.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	blockbuffStore, err := blockbuff.OpenStore(filepath.Join(home, "user.db"))
 	var blockbuffConsumer *blockbuff.Consumer
 	if err != nil {
 		slog.Warn("open blocked buffs store (disabled)", "err", err)
@@ -407,7 +417,7 @@ func main() {
 		defer blockbuffStore.Close()
 	}
 
-	lockoutStore, err := lockout.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	lockoutStore, err := lockout.OpenStore(filepath.Join(home, "user.db"))
 	var lockoutConsumer *lockout.Consumer
 	var popflagConsumer *popflag.Consumer
 	if err != nil {
@@ -422,7 +432,7 @@ func main() {
 	// non-fatal pattern as lockouts: a failure here only disables the raid
 	// features. Zone ids are resolved from quarm.db at seed time.
 	raidStore, err := raidcomp.OpenStore(
-		filepath.Join(home, ".pq-companion", "user.db"),
+		filepath.Join(home, "user.db"),
 		func(longName string) int {
 			if id, ok := database.ZoneIDByLongName(longName); ok {
 				return id
@@ -460,13 +470,13 @@ func main() {
 	// Spell Emote Customizer (Settings > Developer): lets developer-mode
 	// users edit the client-visible chat emote text in spells_en.txt.
 	// Non-fatal — failing here only disables the emote editor panel.
-	emoteStore, err := emote.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	emoteStore, err := emote.OpenStore(filepath.Join(home, "user.db"))
 	var emoteService *emote.Service
 	if err != nil {
 		slog.Warn("open spell emote store (editor disabled)", "err", err)
 	} else {
 		defer emoteStore.Close()
-		emoteService = emote.NewService(emoteStore, cfgMgr, filepath.Join(home, ".pq-companion", "spell-emotes"), database)
+		emoteService = emote.NewService(emoteStore, cfgMgr, filepath.Join(home, "spell-emotes"), database)
 		emoteWatcher := emote.NewWatcher(cfgMgr, hub, emoteService)
 		go emoteWatcher.Start(context.Background())
 	}
@@ -682,7 +692,7 @@ func main() {
 	// Combat history store: persists every archived fight to user.db so the
 	// in-memory ring buffer is no longer the only record. Failure here is
 	// non-fatal — the tracker still works in memory-only mode without it.
-	historyStore, err := combat.OpenHistoryStore(filepath.Join(home, ".pq-companion", "user.db"))
+	historyStore, err := combat.OpenHistoryStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Warn("open combat history (persistence disabled)", "err", err)
 	} else {
@@ -1914,7 +1924,7 @@ func main() {
 	// Raid replay: samples Zeal raid frames into user.db while in a raid.
 	// Non-fatal — failing here only disables recording.
 	var raidRecorder *raidtrack.Recorder
-	raidTrackStore, err := raidtrack.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	raidTrackStore, err := raidtrack.OpenStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Warn("open raid replay store (disabled)", "err", err)
 		raidTrackStore = nil
@@ -1957,7 +1967,7 @@ func main() {
 	// Custom overlays: user-built widget windows driven by regex rules over
 	// log lines. Non-fatal — failing to open the store keeps them in memory.
 	var customOverlayStore *customoverlay.Store
-	if st, err := customoverlay.OpenStore(filepath.Join(home, ".pq-companion", "user.db")); err != nil {
+	if st, err := customoverlay.OpenStore(filepath.Join(home, "user.db")); err != nil {
 		slog.Warn("open custom overlays store (in-memory only)", "err", err)
 	} else {
 		customOverlayStore = st
@@ -1967,7 +1977,7 @@ func main() {
 	// Chat windows: filtered chat/log overlay windows. Definitions live in
 	// user.db; contents are refilled from chat history.
 	var chatWindowStore *chatwindow.Store
-	if st, err := chatwindow.OpenStore(filepath.Join(home, ".pq-companion", "user.db")); err != nil {
+	if st, err := chatwindow.OpenStore(filepath.Join(home, "user.db")); err != nil {
 		slog.Warn("open chat windows store (in-memory only)", "err", err)
 	} else {
 		chatWindowStore = st
@@ -2824,8 +2834,8 @@ func main() {
 	// did not spawn the backend and has no stdout to parse — can discover
 	// the actual bound port. Best-effort: a failure here doesn't impact
 	// the production sidecar flow, which uses BACKEND_PORT=N over stdout.
-	if home, err := os.UserHomeDir(); err == nil {
-		portFile := filepath.Join(home, ".pq-companion", "server-port")
+	if home, err := apphome.Dir(); err == nil {
+		portFile := filepath.Join(home, "server-port")
 		if err := os.WriteFile(portFile, []byte(strconv.Itoa(actualPort)), 0o644); err != nil {
 			slog.Warn("could not write port discovery file", "path", portFile, "err", err)
 		}
@@ -2833,10 +2843,10 @@ func main() {
 
 	// Live app-backup manager for export / import endpoints.
 	appBackupMgr := appbackup.New(
-		filepath.Join(home, ".pq-companion", "user.db"),
-		filepath.Join(home, ".pq-companion", "backups"),
-		filepath.Join(home, ".pq-companion"),
-		filepath.Join(home, ".pq-companion", "config.yaml"),
+		filepath.Join(home, "user.db"),
+		filepath.Join(home, "backups"),
+		home,
+		filepath.Join(home, "config.yaml"),
 		runtimeAppVersion(),
 	)
 
@@ -2854,7 +2864,7 @@ func main() {
 	// Saved-query store: persists user-authored SQL queries in user.db so
 	// they survive app updates and can be exported as JSON packs. Non-fatal
 	// — failure here just disables the Saved dropdown in the SQL panel.
-	savedQueryStore, err := savedquery.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	savedQueryStore, err := savedquery.OpenStore(filepath.Join(home, "user.db"))
 	if err != nil {
 		slog.Warn("open saved query store (Saved dropdown disabled)", "err", err)
 		savedQueryStore = nil
@@ -2866,7 +2876,7 @@ func main() {
 	// records trader inventory snapshots and infers bazaar sales by diffing
 	// them. Non-fatal — failure here just disables the Trader Tracker page.
 	// The capturer scans on its own goroutine so it never blocks startup.
-	traderStore, err := trader.OpenStore(filepath.Join(home, ".pq-companion", "user.db"))
+	traderStore, err := trader.OpenStore(filepath.Join(home, "user.db"))
 	var traderCapturer *trader.Capturer
 	if err != nil {
 		slog.Warn("open trader tracker (disabled)", "err", err)

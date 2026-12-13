@@ -122,7 +122,7 @@ export default function UpdateNotification(): React.ReactElement | null {
         <span style={{ color: 'var(--color-muted)' }}>
           Update <span style={{ color: 'var(--color-primary)' }}>v{state.version}</span> available
           {' '}— this portable copy updates manually: download the zip and
-          extract it over this folder.
+          extract it over this folder. Your settings are kept.
         </span>
         <a
           href={state.downloadUrl}

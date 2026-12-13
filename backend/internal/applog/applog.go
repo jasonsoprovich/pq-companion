@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 )
 
 // keepSessions is how many prior server.log files to retain. Each app launch
@@ -103,11 +105,11 @@ func setStderrOnly() {
 
 // logsDir returns ~/.pq-companion/logs.
 func logsDir() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".pq-companion", "logs"), nil
+	return filepath.Join(home, "logs"), nil
 }
 
 // ExportDebugLogs zips every file directly under ~/.pq-companion/logs/

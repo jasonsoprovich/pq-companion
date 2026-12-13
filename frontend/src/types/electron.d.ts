@@ -343,6 +343,7 @@ export interface ElectronAPI {
     openLogsFolder: () => Promise<string>
     openBackupsFolder: () => Promise<string>
     getConfigFolderPath: () => Promise<string>
+    isPortable?: () => Promise<boolean>
   }
   clipboard?: {
     writeText: (text: string) => Promise<void>

@@ -20,6 +20,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/character"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/config"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/db"
@@ -101,8 +102,8 @@ func newModelsHandler(cfg *config.Manager, database *db.DB, chars *character.Sto
 	h.meshes.maxBytes = modelMeshCacheBytes
 	h.pngs.size = 512
 	h.pngs.maxBytes = modelTextureCacheBytes
-	if home, err := os.UserHomeDir(); err == nil {
-		h.indexPath = filepath.Join(home, ".pq-companion", "cache", "model-index.json")
+	if home, err := apphome.Dir(); err == nil {
+		h.indexPath = filepath.Join(home, "cache", "model-index.json")
 	}
 	return h
 }

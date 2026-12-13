@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jasonsoprovich/pq-companion/backend/internal/apphome"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/config"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/db"
 	"github.com/jasonsoprovich/pq-companion/backend/internal/mapexport"
@@ -203,11 +204,11 @@ func (h *mapsHandler) exportAnnotations(w http.ResponseWriter, r *http.Request) 
 // EQ directory because the file format permits no comments, so the marker cannot
 // live in-band; see internal/mapexport.
 func (h *mapsHandler) mapExportManifest() string {
-	home, err := os.UserHomeDir()
+	home, err := apphome.Dir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".pq-companion", "map_export.json")
+	return filepath.Join(home, "map_export.json")
 }
 
 // gameMapStatus reports whether an export is possible and what is already there.

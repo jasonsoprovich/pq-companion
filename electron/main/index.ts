@@ -4,9 +4,10 @@ import { spawn, ChildProcess } from 'child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, unlinkSync } from 'fs'
 import { readFile, access, open as fsOpen } from 'fs/promises'
 import { constants as fsConstants } from 'fs'
-import { homedir } from 'os'
 import { pathToFileURL } from 'url'
 import { autoUpdater } from 'electron-updater'
+import { appHome, isPortable } from './appHome'
+import { firstPortableSetup, promoteStagedImport } from './portableImport'
 import { appendLine, closeLogger, initLogger } from './logger'
 import { findOtherRunningCopies, otherCopyMessage } from './otherCopy'
 import { PerfRecorder, type SidecarMemory } from './perfRecorder'
@@ -23,17 +24,41 @@ import {
 
 const isDev = !app.isPackaged
 
+// Portable mode (see appHome.ts): all state, Electron's userData included,
+// lives in <exe dir>\data. userData has to move before the single-instance
+// lock is taken, since the lock lives there; that also makes the lock
+// per-folder. A folder we can't write to (e.g. under Program Files) would
+// only half-work, so stop with a clear message instead.
+if (isPortable()) {
+  const electronData = join(appHome(), 'electron')
+  try {
+    mkdirSync(electronData, { recursive: true })
+    const probe = join(appHome(), '.write-test')
+    writeFileSync(probe, '')
+    unlinkSync(probe)
+  } catch (err) {
+    dialog.showErrorBox(
+      'PQ Companion',
+      `Portable mode keeps its data next to the app, but this folder can't be written to:\n\n${appHome()}\n\n` +
+        `${(err as Error).message}\n\nMove the PQ Companion folder somewhere you can write to ` +
+        '(not Program Files), or delete the "portable" file next to PQ Companion.exe to use the normal data location.',
+    )
+    process.exit(1)
+  }
+  app.setPath('userData', electronData)
+}
+
 // Some Windows systems hit a known Electron/Chromium bug where hardware-
 // accelerated transparent windows render solid black instead of transparent
 // (electron/electron#40515, #37088, #10069 — see LIMITATIONS.md §13.2). It's
 // most visible on the trigger overlay, which is natively shown/hidden on
 // every alert. There's no per-window GPU toggle, so the only mitigation is
 // the app-wide switch below — opt-in via Settings > Advanced, persisted to
-// ~/.pq-companion (not Electron's userData) because this must run before
+// appHome() (not Electron's userData) because this must run before
 // 'ready', before the backend sidecar even starts, and app.getPath('userData')
-// is unreliable that early (same reason logger.ts uses homedir() directly).
+// is unreliable that early (same reason logger.ts uses appHome() directly).
 function hardwareAccelFilePath(): string {
-  return join(homedir(), '.pq-companion', 'hardwareAcceleration.json')
+  return join(appHome(), 'hardwareAcceleration.json')
 }
 
 function loadHardwareAccelDisabled(): boolean {
@@ -47,11 +72,30 @@ function loadHardwareAccelDisabled(): boolean {
 
 function saveHardwareAccelDisabled(disabled: boolean): void {
   try {
-    const dir = join(homedir(), '.pq-companion')
+    const dir = appHome()
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     writeFileSync(hardwareAccelFilePath(), JSON.stringify({ disabled }, null, 2), 'utf8')
   } catch (err) {
     console.error('[main] Failed to write hardware acceleration pref:', err)
+  }
+}
+
+// Taken before anything else reads app state: a portable copy may need to
+// promote a staged settings import first, and only the lock holder may.
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+
+// Finish a portable first-run import staged by the previous launch, before
+// the hardware-accel pref and everything else below are read from data\.
+if (gotSingleInstanceLock && isPortable()) {
+  try {
+    promoteStagedImport()
+  } catch (err) {
+    dialog.showErrorBox(
+      'PQ Companion',
+      `Couldn't finish moving your copied settings into:\n\n${appHome()}\n\n${(err as Error).message}\n\n` +
+        'Close anything that has files in that folder open (Explorer windows, editors, sync tools) and start PQ Companion again. Nothing has been lost.',
+    )
+    process.exit(1)
   }
 }
 
@@ -63,9 +107,8 @@ if (loadHardwareAccelDisabled()) {
 // rest of main-process bootstrap are captured. Packaged Windows builds
 // have no attached console — without this we lose every console.* call,
 // every [backend] line piped from the sidecar, and every unhandledRejection.
-// The single-instance lock is taken first so a second launch appends to the
+// The single-instance lock is taken above so a second launch appends to the
 // running instance's log rather than rotating it away (see initLogger).
-const gotSingleInstanceLock = app.requestSingleInstanceLock()
 const loggerInit = initLogger(app.getVersion(), gotSingleInstanceLock)
 if (loggerInit.error) {
   console.warn(`[main] file logging disabled: ${loggerInit.error.message}`)
@@ -826,7 +869,7 @@ const CLIENT_STATE_FILES: { [K in keyof ClientStateElectron]-?: () => string } =
 // hardwareAccelFilePath above) rather than userData, because it must be
 // readable before app.getPath('userData') is reliable this early in boot.
 function pendingClientStatePath(): string {
-  return join(homedir(), '.pq-companion', 'pending-client-state.json')
+  return join(appHome(), 'pending-client-state.json')
 }
 
 // Collects the current Electron-side state for an export. Refreshes the
@@ -876,7 +919,7 @@ function applyPendingClientState(): void {
 // needs to know "is a factory reset about to happen" before creating any
 // window that would otherwise read the stale overlay/window state.
 function resetSentinelPath(): string {
-  return join(homedir(), '.pq-companion', '.reset-pending')
+  return join(appHome(), '.reset-pending')
 }
 
 // A factory reset (unlike a "data" reset, which keeps config.yaml and
@@ -1434,7 +1477,7 @@ async function showDbMissingDialog(expectedPath: string): Promise<void> {
         'the data folder if it does not exist). The file should be ' +
         'around 84 MB — anything noticeably smaller is incomplete.\n\n' +
         'Relaunch PQ Companion once the file is in place. See ' +
-        '~/.pq-companion/logs/electron.log for the exact failure reason.',
+        `${join(appHome(), 'logs', 'electron.log')} for the exact failure reason.`,
       buttons: ['Quit', 'Open install folder', 'Open download page'],
       defaultId: 0,
       cancelId: 0,
@@ -1472,7 +1515,7 @@ async function isBackendAlive(port: number): Promise<boolean> {
 }
 
 async function resolveDevBackendPort(): Promise<void> {
-  const portFile = join(homedir(), '.pq-companion', 'server-port')
+  const portFile = join(appHome(), 'server-port')
   const deadline = Date.now() + 8000
   while (Date.now() < deadline) {
     try {
@@ -1515,6 +1558,11 @@ function startSidecar(): void {
       // bundles is stamped with the producing version. Read at startup by
       // runtimeAppVersion() in cmd/server/main.go.
       PQ_APP_VERSION: app.getVersion(),
+      // Where the backend keeps config.yaml, user.db, backups and logs.
+      // Always passed so Go and Electron agree on one location; in portable
+      // mode it is <exe dir>\data (see appHome.ts).
+      PQ_COMPANION_HOME: appHome(),
+      PQ_COMPANION_PORTABLE: isPortable() ? '1' : '',
     },
   })
 
@@ -1580,7 +1628,7 @@ let backendFailureHandled = false
 async function handleBackendStartFailure(reason: string): Promise<void> {
   if (backendFailureHandled || isQuittingApp) return
   backendFailureHandled = true
-  const logsDir = join(homedir(), '.pq-companion', 'logs')
+  const logsDir = join(appHome(), 'logs')
   const { response } = await dialog.showMessageBox({
     type: 'error',
     title: 'Backend failed to start',
@@ -5181,20 +5229,21 @@ ipcMain.handle('clipboard:write-text', (_event, text: unknown) => {
 })
 
 ipcMain.handle('shell:open-config-folder', async () => {
-  const dir = join(homedir(), '.pq-companion')
+  const dir = appHome()
   await shell.openPath(dir)
   return dir
 })
 
-ipcMain.handle('config:folder-path', () => join(homedir(), '.pq-companion'))
+ipcMain.handle('config:folder-path', () => appHome())
+ipcMain.handle('config:is-portable', () => isPortable())
 
 // Opens ~/.pq-companion/logs in the OS file manager so the user can attach
 // electron.log / server.log to a bug report without hunting through hidden
 // directories. The folder is created on first launch by initLogger; if it
 // somehow doesn't exist yet we fall back to opening ~/.pq-companion.
 ipcMain.handle('shell:open-logs-folder', async () => {
-  const logsDir = join(homedir(), '.pq-companion', 'logs')
-  const target = existsSync(logsDir) ? logsDir : join(homedir(), '.pq-companion')
+  const logsDir = join(appHome(), 'logs')
+  const target = existsSync(logsDir) ? logsDir : appHome()
   await shell.openPath(target)
   return target
 })
@@ -5204,8 +5253,8 @@ ipcMain.handle('shell:open-logs-folder', async () => {
 // outside the full app-export flow). Created lazily by the backend on first
 // backup, so if it doesn't exist yet we fall back to ~/.pq-companion.
 ipcMain.handle('shell:open-backups-folder', async () => {
-  const backupsDir = join(homedir(), '.pq-companion', 'backups')
-  const target = existsSync(backupsDir) ? backupsDir : join(homedir(), '.pq-companion')
+  const backupsDir = join(appHome(), 'backups')
+  const target = existsSync(backupsDir) ? backupsDir : appHome()
   await shell.openPath(target)
   return target
 })
@@ -5234,6 +5283,11 @@ ipcMain.handle('updater:quit-and-install', async () => {
 async function checkInstallLocation(): Promise<boolean> {
   if (process.platform !== 'win32' || isDev || isManagedCopy()) return false
   canSelfUpdate = false
+  // A portable copy is deliberately separate from any installed one.
+  if (isPortable()) {
+    console.log(`[main] portable mode; data in ${appHome()} (self-update disabled)`)
+    return false
+  }
   const managed = await findManagedInstall()
   console.log(`[main] unmanaged copy (self-update disabled); installed copy: ${managed ? `${managed.exePath} v${managed.version || '?'}` : 'none'}`)
   if (!managed || process.env[SKIP_ENV]) return false
@@ -5271,6 +5325,7 @@ app.whenReady().then(async () => {
   // (or warn about) the running copy and then exit. Start nothing.
   if (!gotSingleInstanceLock) return
   if (await checkInstallLocation()) return
+  if (isPortable() && (await firstPortableSetup())) return
   // Bail early if the bundled EQ database is missing OR unreadable.
   // existsSync alone isn't enough: an AV that ACL-locks the file post-install
   // (without quarantining it) leaves stat() succeeding while open-for-read

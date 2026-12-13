@@ -5,7 +5,7 @@
 // last 3 launches' logs so a user can attach the file to a bug report.
 import { existsSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync, closeSync } from 'fs'
 import { join } from 'path'
-import { homedir } from 'os'
+import { appHome } from './appHome'
 
 const KEEP_SESSIONS = 3
 
@@ -54,7 +54,7 @@ export function initLogger(
   rotateLogs = true,
 ): { logPath: string | null; error: Error | null } {
   try {
-    const dir = join(homedir(), '.pq-companion', 'logs')
+    const dir = join(appHome(), 'logs')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     logPath = join(dir, 'electron.log')
     if (rotateLogs) rotate(logPath, KEEP_SESSIONS)

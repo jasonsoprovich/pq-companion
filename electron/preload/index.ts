@@ -420,6 +420,7 @@ contextBridge.exposeInMainWorld('electron', {
     openLogsFolder: (): Promise<string> => ipcRenderer.invoke('shell:open-logs-folder'),
     openBackupsFolder: (): Promise<string> => ipcRenderer.invoke('shell:open-backups-folder'),
     getConfigFolderPath: (): Promise<string> => ipcRenderer.invoke('config:folder-path'),
+    isPortable: (): Promise<boolean> => ipcRenderer.invoke('config:is-portable'),
   },
   // System clipboard through main, which works from an overlay that doesn't
   // have focus (navigator.clipboard needs a focused document).

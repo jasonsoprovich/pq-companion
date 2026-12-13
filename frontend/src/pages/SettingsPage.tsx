@@ -504,6 +504,7 @@ export default function SettingsPage(): React.ReactElement {
   const [portTestResult, setPortTestResult] = useState<TestPortResult | null>(null)
   const [portTestPort, setPortTestPort] = useState<number | null>(null)
   const [configFolder, setConfigFolder] = useState<string | null>(null)
+  const [portable, setPortable] = useState(false)
 
   const [zealStatus, setZealStatus] = useState<ZealInstallStatus | null>(null)
   const [zealChecking, setZealChecking] = useState(false)
@@ -617,6 +618,7 @@ export default function SettingsPage(): React.ReactElement {
     // immediately if the backend fetch above fails.
     if (window.electron?.shell) {
       window.electron.shell.getConfigFolderPath().then(setConfigFolder).catch(() => null)
+      window.electron.shell.isPortable?.().then(setPortable).catch(() => null)
     }
 
     getServerInfo().then(setServerInfo).catch(() => null)
@@ -2528,8 +2530,14 @@ export default function SettingsPage(): React.ReactElement {
 
         {/* ── Config file location note ──────────────────────────────────── */}
         <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-          Settings are stored at{' '}
-          <code style={{ color: 'var(--color-foreground)' }}>~/.pq-companion/config.yaml</code>
+          {portable ? 'Portable mode: all data is stored in' : 'Settings are stored at'}{' '}
+          <code style={{ color: 'var(--color-foreground)' }}>
+            {portable && configFolder
+              ? configFolder
+              : configFolder
+                ? `${configFolder}\\config.yaml`
+                : '~/.pq-companion/config.yaml'}
+          </code>
         </p>
       </div>
       </div>

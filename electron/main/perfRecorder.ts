@@ -13,7 +13,7 @@
 // the sidecar's (Windows). Where the OS has no private bytes (macOS dev
 // builds) the working set stands in, and the header says so.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, unlinkSync } from 'fs'
-import { homedir } from 'os'
+import { appHome } from './appHome'
 import { join } from 'path'
 
 const SAMPLE_MS = 5000
@@ -121,7 +121,7 @@ export class PerfRecorder {
 
   start(): PerfStatus {
     if (this.timer) return this.status()
-    const dir = join(homedir(), '.pq-companion', 'logs')
+    const dir = join(appHome(), 'logs')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     pruneOld(dir)
     const now = Date.now()
