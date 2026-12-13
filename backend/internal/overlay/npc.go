@@ -1390,7 +1390,10 @@ func (t *NPCTracker) fetchVariants(dbName, zoneShort string) []db.NPCVariant {
 			add(vs)
 		}
 	}
-	for _, id := range db.ScriptSpawnedNPCOverrides[zoneShort][dbName] {
+	forced := db.ScriptSpawnedNPCOverrides[zoneShort][dbName]
+	forced = append(forced[:len(forced):len(forced)],
+		db.ScriptRenamedNPCs[zoneShort][dbName]...)
+	for _, id := range forced {
 		if _, dup := seen[id]; dup {
 			continue
 		}

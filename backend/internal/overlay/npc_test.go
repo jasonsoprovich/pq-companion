@@ -1286,3 +1286,21 @@ func TestNPCTracker_TargetSpawnLocResolvesSameNameRows(t *testing.T) {
 		})
 	}
 }
+
+// Integration: Plane of Time B respawns bosses a raid already killed as
+// loot-cleared copies renamed via eq.spawn2 ("Shadow of the Ferocious
+// Warboar"). That name has no npc_types row; the overlay must fall back to
+// the spawned type (223084, A_Ferocious_Warboar) instead of showing no DB
+// record (reported 2026-12).
+func TestNPCTracker_PoTimeShadowResolvesToSpawnedType(t *testing.T) {
+	tr := newRealDBTracker(t)
+	tr.SetPipePlayerSnapshot(223, 1230, 910, 500)
+	tr.SetPipeTarget("Shadow of the Ferocious Warboar")
+	st := tr.GetState()
+	if st.NPCData == nil {
+		t.Fatal("NPCData = nil, want npc 223084")
+	}
+	if st.NPCData.ID != 223084 {
+		t.Errorf("Picked npc_id %d, want 223084", st.NPCData.ID)
+	}
+}
