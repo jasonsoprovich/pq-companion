@@ -24,6 +24,8 @@ import {
   decodeRaces,
   effectiveItemTypeLabel,
   isLoreItem,
+  itemClassAllows,
+  itemRaceAllows,
   priceLabel,
   sizeLabel,
   slotsLabel,
@@ -77,6 +79,7 @@ export const DASHBOARD_THEME: ItemInfoTheme = {
 }
 
 const YES = '#22c55e'
+const NO = '#ef4444'
 
 // ── Data ───────────────────────────────────────────────────────────────────────
 
@@ -331,6 +334,9 @@ interface SectionProps {
   // Active character's EQ class index (0-14), for highlighting its mold
   // product; null when unknown.
   classIndex: number | null
+  // Active character's EQ race id, for coloring the Races line; null when
+  // unknown.
+  raceId: number | null
   settings: ItemInfoSettings
   theme: ItemInfoTheme
   zone: string | null
@@ -338,7 +344,14 @@ interface SectionProps {
   go: (route: string) => void
 }
 
-function FactsSection({ item, theme, vis }: SectionProps): React.ReactElement | null {
+// Zeal-style usability color: green when the active character can use the
+// item, red when it can't, plain when the character is unknown.
+function usableStyle(ok: boolean | null, theme: ItemInfoTheme): React.CSSProperties {
+  if (ok === null) return { color: theme.muted }
+  return { color: ok ? YES : NO }
+}
+
+function FactsSection({ item, theme, vis, classIndex, raceId }: SectionProps): React.ReactElement | null {
   const equippable = item.slots > 0
   const scroll = item.scroll_effect > 0
   const container = item.item_class === 1
@@ -404,12 +417,16 @@ function FactsSection({ item, theme, vis }: SectionProps): React.ReactElement | 
       {chips.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{chips}</div>}
       {showClasses && (
         <p style={{ fontSize: 11, color: theme.muted, margin: 0 }}>
-          <span style={{ color: theme.faint }}>Classes </span>{classAbbrs(item.classes)}
+          <span style={{ color: theme.faint }}>Classes </span>
+          <span style={usableStyle(itemClassAllows(item.classes, classIndex), theme)}>
+            {classAbbrs(item.classes)}
+          </span>
         </p>
       )}
       {showRaces && (
         <p style={{ fontSize: 11, color: theme.muted, margin: 0 }}>
-          <span style={{ color: theme.faint }}>Races </span>{races.join(', ')}
+          <span style={{ color: theme.faint }}>Races </span>
+          <span style={usableStyle(itemRaceAllows(item.races, raceId), theme)}>{races.join(', ')}</span>
         </p>
       )}
     </div>
@@ -848,6 +865,7 @@ export default function ItemInfoCard({
   const props: SectionProps = {
     item, data, settings, theme, zone, vis, go: navigate,
     classIndex: activeChar?.classIndex ?? null,
+    raceId: activeChar?.raceId ?? null,
   }
 
   const sections = settings.order

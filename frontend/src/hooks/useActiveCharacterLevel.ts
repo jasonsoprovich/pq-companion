@@ -16,10 +16,12 @@ export function useActiveCharacterLevel(): number | null {
   return useActiveCharacterSummary()?.level ?? null
 }
 
-/** Active character's level and class (0-14 EQ class index, -1 unset). */
+/** Active character's level, class (0-14 EQ class index, -1 unset) and
+ *  race (EQ race id, -1 unset). */
 export interface ActiveCharacterSummary {
   level: number
   classIndex: number
+  raceId: number
 }
 
 /**
@@ -39,7 +41,7 @@ export function useActiveCharacterSummary(): ActiveCharacterSummary | null {
         const char = resp.characters.find(
           (c) => c.name.toLowerCase() === activeName.toLowerCase(),
         )
-        return char ? { level: char.level, classIndex: char.class } : null
+        return char ? { level: char.level, classIndex: char.class, raceId: char.race } : null
       })
       .then((next) => {
         if (!cancelled) setSummary(next)

@@ -50,6 +50,29 @@ export function decodeRaces(mask: number): string[] {
   return decodeItemRaces(mask)
 }
 
+// Item race-mask bit for each playable race id (the mask skips the gap
+// between Gnome and Iksar).
+const RACE_BIT: Record<number, number> = {
+  1: 1 << 0, 2: 1 << 1, 3: 1 << 2, 4: 1 << 3, 5: 1 << 4, 6: 1 << 5, 7: 1 << 6,
+  8: 1 << 7, 9: 1 << 8, 10: 1 << 9, 11: 1 << 10, 12: 1 << 11, 128: 1 << 12,
+  130: 1 << 13, 330: 1 << 14,
+}
+
+/** Whether a class (0-14 EQ class index) can use an item's class mask; null
+ *  when the class is unknown. A 0 mask means every class. */
+export function itemClassAllows(mask: number, classIndex: number | null): boolean | null {
+  if (classIndex == null || classIndex < 0 || classIndex > 14) return null
+  return mask === 0 || (mask & (1 << classIndex)) !== 0
+}
+
+/** Whether a race (EQ race id) can use an item's race mask; null when the
+ *  race is unknown. A 0 mask means every race. */
+export function itemRaceAllows(mask: number, raceId: number | null): boolean | null {
+  const bit = raceId == null ? undefined : RACE_BIT[raceId]
+  if (bit === undefined) return null
+  return mask === 0 || (mask & bit) !== 0
+}
+
 export function racesLabel(mask: number): string {
   return decodeRaces(mask).join(', ')
 }
