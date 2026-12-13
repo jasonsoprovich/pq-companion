@@ -36,6 +36,8 @@ Settings has a master volume slider that scales every trigger sound, TTS utteran
 
 **Settings → Audio → Alert Output Device** sends trigger sounds and spoken alerts to a speaker or headset you choose, separate from the Windows default — for example alerts in your headset alongside Discord while the game stays on speakers. A Test button plays a sample, and if the chosen device is unplugged, alerts fall back to the default device.
 
+**Settings → Audio → Pronunciations** fixes words a voice says wrong. Add an entry like *Vex Thal* → *Vecks Thall* and every spoken alert (triggers, timer and respawn alerts, the CH metronome) says it that way, on every voice, including Piper and Kokoro. Matching is whole-word and ignores case, so *Vex* never changes *Vexing*. Leave *Spoken as* blank to skip a word entirely. The play button next to an entry speaks its *Spoken as* text, **Test a line** speaks a whole sentence with your list applied and shows what will be said, and **Edit as text** lets you paste or share the whole list as `text = spoken as` lines.
+
 ### Accessibility
 
 Settings is organized around a grouped side navigation, and an Accessibility section gathers high-contrast text mode, app-wide zoom, and the per-overlay font/zoom sliders (see the Overlay Dashboard section) in one place.

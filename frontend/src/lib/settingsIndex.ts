@@ -82,7 +82,7 @@ const SETTINGS_TAB_ENTRIES: SettingEntry[] = [
     id: 'audio',
     label: 'Audio & text-to-speech',
     where: 'Settings › Audio',
-    keywords: ['tts', 'voice', 'speech', 'voice rate', 'speed', 'volume', 'output device', 'speakers', 'piper', 'kokoro', 'sound'],
+    keywords: ['tts', 'voice', 'speech', 'voice rate', 'speed', 'volume', 'output device', 'speakers', 'piper', 'kokoro', 'sound', 'pronunciation', 'phonetic', 'phonetic transforms'],
     to: settings('audio'),
   },
   {

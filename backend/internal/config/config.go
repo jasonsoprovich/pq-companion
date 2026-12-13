@@ -613,6 +613,15 @@ type Preferences struct {
 	// normal speed. Global, not per-trigger.
 	TTSRate float64 `yaml:"tts_rate,omitempty" json:"tts_rate"`
 
+	// TTSPronunciations is the global "phonetic transforms" list: whole-word
+	// replacements applied to every spoken alert before it is spoken, for
+	// every voice engine (see tts_pronunciations.go). Normalized on load and
+	// on every save. Empty = feature off. The JSON form is always present
+	// (null when empty) so the Settings page can clear the list: the update
+	// handler decodes over the current config, so an omitted field would
+	// keep the old list.
+	TTSPronunciations []TTSPronunciation `yaml:"tts_pronunciations,omitempty" json:"tts_pronunciations"`
+
 	// TriggerAudioCooldownSecs rate-limits repeat audio alerts from the SAME
 	// trigger: after a trigger plays a sound or TTS, further audio from that
 	// same trigger is suppressed for this many seconds. It collapses rapid
@@ -1780,6 +1789,11 @@ func LoadFrom(path string) (*Manager, error) {
 // Returns true when a value was changed and the file should be re-saved.
 func applyDefaults(cfg *Config) bool {
 	changed := false
+	// Hand-edited YAML may hold untrimmed or empty pronunciation rows.
+	if norm := normalizeTTSPronunciations(cfg.Preferences.TTSPronunciations); !pronunciationsEqual(norm, cfg.Preferences.TTSPronunciations) {
+		cfg.Preferences.TTSPronunciations = norm
+		changed = true
+	}
 	// One-time migration: the prior default was "anyone", which produced
 	// noisy overlays when other players were buffing each other. New default
 	// is "cast_by_me". Existing configs that haven't been migrated yet are
@@ -2094,7 +2108,10 @@ func (m *Manager) Modify(mutate func(*Config)) error {
 }
 
 // save writes the current config to disk (must be called with m.mu held).
+// It normalizes the TTS pronunciation list first, so API saves (Update and
+// Modify both land here) store the same form a reload would.
 func (m *Manager) save() error {
+	m.cfg.Preferences.TTSPronunciations = normalizeTTSPronunciations(m.cfg.Preferences.TTSPronunciations)
 	return WriteFile(m.path, m.cfg)
 }
 

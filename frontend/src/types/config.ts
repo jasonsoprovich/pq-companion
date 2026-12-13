@@ -297,6 +297,9 @@ export interface Preferences {
   // normal speed, higher = faster, lower = slower. Clamped 0.5–2.0 at
   // playback. 0/missing is treated as 1.0.
   tts_rate?: number
+  // Global phonetic transforms applied to every spoken alert (see
+  // lib/ttsPronunciations.ts). null/absent = none.
+  tts_pronunciations?: TTSPronunciation[] | null
   // Repeat-audio cooldown (seconds): after a trigger plays a sound/TTS,
   // further audio from that SAME trigger is suppressed for this long.
   // Collapses rapid same-trigger bursts (AE mez breaking several mobs) to
@@ -772,4 +775,12 @@ export interface GettingStartedState {
   used_search_at?: string
   zeal_skipped?: boolean
   dismissed?: boolean
+}
+
+// One phonetic transform: whole-word, case-insensitive matches of text are
+// spoken as spoken (empty spoken drops the word). Mirrors config.TTSPronunciation.
+export interface TTSPronunciation {
+  text: string
+  spoken: string
+  enabled: boolean
 }

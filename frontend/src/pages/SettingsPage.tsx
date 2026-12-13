@@ -23,6 +23,7 @@ import { applyZoom } from '../hooks/useZoom'
 import { OVERLAY_ZOOM_MAX, OVERLAY_ZOOM_MIN } from '../hooks/useOverlayZoom'
 import { speakTextForTest, stopTestPlayback } from '../services/audio'
 import AudioOutputDeviceSetting from '../components/settings/AudioOutputDeviceSetting'
+import TtsPronunciationsSetting from '../components/settings/TtsPronunciationsSetting'
 import type { ZealInstallStatus } from '../types/zeal'
 import type { QuarmClientStatus, QuarmFileStatus, EqwStatus } from '../types/quarm'
 import { useWebSocket, type WsMessage } from '../hooks/useWebSocket'
@@ -1991,6 +1992,28 @@ export default function SettingsPage(): React.ReactElement {
               </button>
             </div>
           </div>
+
+          <TtsPronunciationsSetting
+            value={config.preferences.tts_pronunciations}
+            defaultVoice={config.preferences.default_tts_voice ?? ''}
+            rate={config.preferences.tts_rate ?? 1}
+            onChange={(list) =>
+              setConfig((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      preferences: {
+                        ...prev.preferences,
+                        // An empty list goes up as null, the form the
+                        // backend returns: [] vs null would keep autosave
+                        // firing, and an omitted field wouldn't clear it.
+                        tts_pronunciations: list.length ? list : null,
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
 
           <div className="mt-4">
             <div className="mb-1 flex items-center justify-between">

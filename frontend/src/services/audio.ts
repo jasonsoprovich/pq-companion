@@ -18,6 +18,8 @@
 import { isPiperVoice } from '../lib/piper'
 import { isKokoroVoice } from '../lib/kokoro'
 import { piperSynthesize, kokoroSynthesize, sapiSynthesize } from './api'
+import { transformerFor, compilePronunciations } from '../lib/ttsPronunciations'
+import type { TTSPronunciation } from '../types/config'
 
 // Deduplication: track when each unique audio key was last fired.
 // Prevents the same sound/utterance from playing twice when multiple alert
@@ -85,6 +87,16 @@ let defaultTTSVoice = ''
 /** Set the fallback TTS voice name used when an alert has no voice of its own. */
 export function setDefaultTTSVoice(name: string): void {
   defaultTTSVoice = typeof name === 'string' ? name : ''
+}
+
+// Global phonetic transforms (Preferences.tts_pronunciations), pushed by
+// useAudioPrefs(). Applied to every spoken line in speakText and
+// speakTextForTest, before the engine is chosen, so all voices get them.
+let pronunciations: TTSPronunciation[] = []
+
+/** Set the phonetic-transform list applied to every spoken alert. */
+export function setTTSPronunciations(list: TTSPronunciation[] | null | undefined): void {
+  pronunciations = Array.isArray(list) ? list : []
 }
 
 // Optional hook invoked when a local-TTS synthesis attempt (Piper or Kokoro)
@@ -396,7 +408,10 @@ function drainLocalTtsQueue(): void {
 export function speakText(text: string, voice = '', volume = 1.0): void {
   if (!text) return
   if (!isAudioOwner) return
+  // Dedup on the original line, then apply the phonetic transforms.
   if (isDuplicate(`tts:${text}`)) return
+  text = transformerFor(pronunciations)(text)
+  if (!text.trim()) return
 
   // eslint-disable-next-line no-console
   console.warn(`[audio-diag] speak tts r=${RENDERER_AUDIO_ID} text=${text}`)
@@ -544,6 +559,10 @@ export function playSoundForTest(filePath: string, volume = 1.0, onEnd?: () => v
  * Speak text via Web Speech at the given volume / voice, stopping any prior
  * test playback. Bypasses the production dedup window. The onEnd callback
  * fires when speech finishes naturally or is interrupted.
+ *
+ * The phonetic transforms apply like a real fire. `pronunciationsOverride`
+ * replaces the saved list: undefined = saved list, [] = speak literally
+ * (a Settings row preview), any other list = preview unsaved rows.
  */
 export function speakTextForTest(
   text: string,
@@ -551,9 +570,15 @@ export function speakTextForTest(
   volume = 1.0,
   onEnd?: () => void,
   rate?: number,
+  pronunciationsOverride?: TTSPronunciation[],
 ): void {
   stopTestPlayback()
-  if (!text) {
+  if (text) {
+    text = pronunciationsOverride === undefined
+      ? transformerFor(pronunciations)(text)
+      : compilePronunciations(pronunciationsOverride)(text)
+  }
+  if (!text.trim()) {
     onEnd?.()
     return
   }
