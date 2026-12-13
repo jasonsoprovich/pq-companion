@@ -20,7 +20,7 @@ func lineFromLog(ts time.Time, msg, self string, kc *kindClassifier) Line {
 	}
 	l := Line{TS: ts.UnixMilli(), Character: self, Channel: ChannelOther, Text: msg}
 	if kc != nil {
-		l.Kind = kc.classify(l.TS, self, msg)
+		l.Kind, l.Who = kc.classify(l.TS, self, msg)
 	}
 	return l
 }

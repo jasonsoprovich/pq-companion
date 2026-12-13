@@ -809,6 +809,7 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 	res := TestResult{Steps: []TestStep{}, Def: &v}
 	at := e.now()
 	kc := newKindClassifier()
+	kc.setPetName(e.kinds.petNameFunc())
 	norm := logparser.NewChatNormalizer(character, "")
 	for _, raw := range lines {
 		raw = strings.TrimSpace(raw)
@@ -833,4 +834,11 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 		res.Steps = append(res.Steps, step)
 	}
 	return res
+}
+
+// SetPetName gives the engine the active character's pet name ("" = no
+// pet), so combat, spell and pet-chatter lines about your pet can be told
+// from other players' pets. Call before Start.
+func (e *Engine) SetPetName(fn func() string) {
+	e.kinds.setPetName(fn)
 }

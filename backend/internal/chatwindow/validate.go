@@ -71,6 +71,21 @@ func Validate(def WindowDef) (WindowDef, error) {
 		kinds = nil
 	}
 	def.Sources.OtherKinds = kinds
+	whos := []string{}
+	seenWho := map[string]bool{}
+	for _, w := range def.Sources.OtherWho {
+		w = strings.ToLower(strings.TrimSpace(w))
+		if knownWhos[w] && !seenWho[w] {
+			seenWho[w] = true
+			whos = append(whos, w)
+		}
+	}
+	// Everyone picked is the same as none, and none would hide every
+	// combat and spell line: both keep the short form.
+	if len(whos) == 0 || len(whos) == len(Whos) || !def.Sources.Other {
+		whos = nil
+	}
+	def.Sources.OtherWho = whos
 	if len(channels) == 0 && !def.Sources.AllNamed && !def.Sources.Other {
 		return def, fmt.Errorf("pick at least one channel or other log lines")
 	}

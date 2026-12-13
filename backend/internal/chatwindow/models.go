@@ -96,6 +96,10 @@ type Sources struct {
 	// OtherKinds limits Other to these kinds (KindSystem, …). Empty takes
 	// every kind, which is how windows saved before kinds existed behave.
 	OtherKinds []string `json:"other_kinds,omitempty"`
+	// OtherWho limits combat, spell and pet-chatter lines to these (WhoYou,
+	// WhoPet, WhoOthers). Empty takes everyone's. Lines with no Who (system,
+	// loot, the rest of misc) aren't affected.
+	OtherWho []string `json:"other_who,omitempty"`
 }
 
 // Rule is one keep or hide rule.
@@ -200,7 +204,10 @@ type Line struct {
 	Character string `json:"character,omitempty"`
 	Channel   string `json:"channel"` // a channel key, or ChannelOther
 	// Kind is a non-chat line's kind (KindSystem, …); empty for chat.
-	Kind      string `json:"kind,omitempty"`
+	Kind string `json:"kind,omitempty"`
+	// Who is whose a combat, spell or pet-chatter line is (WhoYou, …);
+	// empty for every other line.
+	Who       string `json:"who,omitempty"`
 	Direction string `json:"direction,omitempty"`
 	Speaker   string `json:"speaker,omitempty"`
 	// Peer is a tell's other player (the recipient of an outgoing tell).

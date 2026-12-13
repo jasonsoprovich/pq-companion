@@ -22,6 +22,7 @@ type compiledWindow struct {
 	allNamed   bool
 	other      bool
 	otherKinds map[string]bool // nil = every kind
+	otherWho   map[string]bool // nil = everyone's
 	characters map[string]bool // nil = any character
 	keep       []compiledRule
 	hide       []compiledRule
@@ -84,6 +85,12 @@ func compileWindow(def WindowDef, self string) *compiledWindow {
 			cw.otherKinds[k] = true
 		}
 	}
+	if def.Sources.Other && len(def.Sources.OtherWho) > 0 {
+		cw.otherWho = make(map[string]bool, len(def.Sources.OtherWho))
+		for _, w := range def.Sources.OtherWho {
+			cw.otherWho[w] = true
+		}
+	}
 	if len(def.Characters) > 0 {
 		cw.characters = make(map[string]bool, len(def.Characters))
 		for _, c := range def.Characters {
@@ -113,7 +120,8 @@ func (cw *compiledWindow) wants(l *Line) bool {
 		return false
 	}
 	if !l.isChat() {
-		return cw.other && (cw.otherKinds == nil || cw.otherKinds[l.kind()])
+		return cw.other && (cw.otherKinds == nil || cw.otherKinds[l.kind()]) &&
+			(cw.otherWho == nil || l.Who == "" || cw.otherWho[l.Who])
 	}
 	if cw.channels[l.Channel] {
 		return true

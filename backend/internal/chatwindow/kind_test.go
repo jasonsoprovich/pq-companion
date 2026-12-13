@@ -2,8 +2,11 @@ package chatwindow
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jasonsoprovich/pq-companion/backend/internal/logparser"
 )
 
 func TestClassifyKind(t *testing.T) {
@@ -71,7 +74,7 @@ func TestGuildMOTDFollowsMOTD(t *testing.T) {
 	for _, tc := range cases {
 		kc := newKindClassifier()
 		kc.classify(ms, "Osui", "MESSAGE OF THE DAY: hi")
-		if got := kc.classify(ms+tc.gapMs, tc.char, tc.line); got != tc.want {
+		if got := kindOf(kc, ms+tc.gapMs, tc.char, tc.line); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
@@ -80,14 +83,14 @@ func TestGuildMOTDFollowsMOTD(t *testing.T) {
 	kc := newKindClassifier()
 	kc.classify(ms, "Osui", "MESSAGE OF THE DAY: hi")
 	kc.classify(ms, "Osui", "Autojoining channels...")
-	if got := kc.classify(ms, "Osui", "Kess - SHAKE IT OFF"); got != KindMisc {
+	if got := kindOf(kc, ms, "Osui", "Kess - SHAKE IT OFF"); got != KindMisc {
 		t.Errorf("second line after MOTD = %s", got)
 	}
 
 	// reset forgets a pending MOTD.
 	kc.classify(ms, "Osui", "MESSAGE OF THE DAY: hi")
 	kc.reset()
-	if got := kc.classify(ms, "Osui", "Kess - SHAKE IT OFF"); got != KindMisc {
+	if got := kindOf(kc, ms, "Osui", "Kess - SHAKE IT OFF"); got != KindMisc {
 		t.Errorf("after reset = %s", got)
 	}
 }
@@ -288,5 +291,88 @@ func TestTrimBuckets(t *testing.T) {
 		if got := seqs(trimBuckets(mk(tc.spec), tc.max)); got != tc.want {
 			t.Errorf("%s max %d = %s, want %s", tc.spec, tc.max, got, tc.want)
 		}
+	}
+}
+
+func kindOf(kc *kindClassifier, tsMs int64, character, msg string) string {
+	kind, _ := kc.classify(tsMs, character, msg)
+	return kind
+}
+
+func TestWhoOf(t *testing.T) {
+	kc := newKindClassifier()
+	kc.setPetName(func() string { return "Gobaner" })
+	cases := []struct{ line, want string }{
+		{"You slash a gnoll for 20 points of damage.", WhoYou},
+		{"a gnoll hits YOU for 20 points of damage.", WhoYou},
+		{"a gnoll was hit by non-melee for 150 points of damage.", WhoYou},
+		{"Soandso hit a gnoll for 150 points of non-melee damage.", WhoOthers},
+		{"Soandso slashes a gnoll for 20 points of damage.", WhoOthers},
+		{"Gobaner bites a gnoll for 12 points of damage.", WhoPet},
+		{"a gnoll hits Gobaner for 30 points of damage.", WhoPet},
+		{"Gobanerson bites a gnoll for 12 points of damage.", WhoOthers},
+		{"Gobaner says 'Sorry, Master..calming down.'", WhoPet},
+		{"Xobaner says 'Following you, Master.'", WhoOthers},
+		{"Xobaner tells you, 'Attacking a gnoll Master.'", WhoOthers},
+		{"Sandrian's casting is interrupted!", WhoOthers},
+		{"You regain your concentration and continue your casting.", WhoYou},
+		{"You begin casting Mesmerization.", WhoYou},
+		{"--Darkclaw has looted a Diamond.--", ""},
+		{"You have entered Plane of Tranquility.", ""},
+	}
+	for _, tc := range cases {
+		if _, got := kc.classify(1000, "Osui", tc.line); got != tc.want {
+			t.Errorf("%q: who %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestWhoFilter(t *testing.T) {
+	e, _, _ := newTestEngine(nil)
+	e.SetPetName(func() string { return "Gobaner" })
+	def := mustCreate(t, e, WindowDef{Name: "mine", Sources: Sources{
+		Other: true, OtherWho: []string{WhoYou, WhoPet},
+	}})
+	for _, l := range []string{
+		"a gnoll was hit by non-melee for 150 points of damage.",
+		"Soandso hit a gnoll for 150 points of non-melee damage.",
+		"Gobaner says 'Sorry, Master..calming down.'",
+		"Xobaner says 'Sorry, Master..calming down.'",
+		"You have entered Plane of Tranquility.",
+	} {
+		e.HandleLine(t0, l)
+	}
+	var got []string
+	for _, l := range window(e, def.ID).State.Lines {
+		got = append(got, l.Text)
+	}
+	want := []string{
+		"a gnoll was hit by non-melee for 150 points of damage.",
+		"Gobaner says 'Sorry, Master..calming down.'",
+		"You have entered Plane of Tranquility.",
+	}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("lines:\n got %q\nwant %q", got, want)
+	}
+}
+
+// A cast_on_other landing names no caster: it's yours when it follows your
+// own cast of that spell, someone else's otherwise.
+func TestWhoMyLanding(t *testing.T) {
+	logparser.SetCastIndex(logparser.NewCastIndex([]logparser.CastMessage{
+		{SpellID: 292, SpellName: "Mesmerization", CastOnOther: " has been mesmerized."},
+	}))
+	defer logparser.SetCastIndex(nil)
+	kc := newKindClassifier()
+	who := func(ts int64, msg string) string { _, w := kc.classify(ts, "Osui", msg); return w }
+	if got := who(0, "a gnoll has been mesmerized."); got != WhoOthers {
+		t.Fatalf("landing with no cast of mine: %q, want others", got)
+	}
+	who(1000, "You begin casting Mesmerization.")
+	if got := who(3000, "a gnoll has been mesmerized."); got != WhoYou {
+		t.Fatalf("landing after my cast: %q, want you", got)
+	}
+	if got := who(3000+myCastLandWindowMs, "a gnoll has been mesmerized."); got != WhoOthers {
+		t.Fatalf("landing long after my cast: %q, want others", got)
 	}
 }

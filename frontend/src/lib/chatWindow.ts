@@ -4,7 +4,8 @@
  * the window key.
  */
 import type {
-  ChatItemLink, ChatLine, ChatLineKind, ChatRule, ChatWindow, ChatWindowDef,
+  ChatItemLink, ChatLine, ChatLineKind, ChatLineWho, ChatRule, ChatWindow,
+  ChatWindowDef,
 } from '../types/chatWindow'
 
 export const CHAT_WINDOW_COLOR = '#34d399'
@@ -39,6 +40,19 @@ export const OTHER_KINDS: { kind: ChatLineKind; label: string; hint: string }[] 
   { kind: 'loot', label: 'Loot', hint: 'Looting and coin' },
   { kind: 'misc', label: 'Misc', hint: 'Everything else' },
 ]
+
+// Whose combat, spell and pet-chatter lines a window can take.
+export const OTHER_WHOS: { who: ChatLineWho; label: string; hint: string }[] = [
+  { who: 'you', label: 'Yours', hint: 'By you, on you, or your own spells landing' },
+  { who: 'pet', label: 'Your pet’s', hint: 'Your pet’s fighting and chatter' },
+  { who: 'others', label: 'Others’', hint: 'Everyone else, their pets included' },
+]
+
+// The Whos a window takes (every one when other_who is omitted).
+export function otherWhoOf(def: ChatWindowDef): ChatLineWho[] {
+  const picked = def.sources.other_who
+  return picked?.length ? OTHER_WHOS.map((o) => o.who).filter((w) => picked.includes(w)) : OTHER_WHOS.map((o) => o.who)
+}
 
 export const NAMED_WILDCARD = 'named:*'
 
@@ -355,6 +369,9 @@ export function chatWindowBlurb(w: ChatWindow): string {
       ? [w.def.sources.other_kinds?.length
           ? `other lines (${otherKindsOf(w.def).map((k) => channelLabel(otherKey(k)).toLowerCase()).join(', ')})`
           : 'other log lines']
+      : []),
+    ...(w.def.sources.other && w.def.sources.other_who?.length
+      ? [`only ${otherWhoOf(w.def).map((x) => OTHER_WHOS.find((o) => o.who === x)!.label.toLowerCase()).join(' & ')} fights and spells`]
       : []),
   ]
   const rules = w.def.keep.length + w.def.hide.length

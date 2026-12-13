@@ -25,6 +25,20 @@ var knownKinds = map[string]bool{
 	KindSystem: true, KindCombat: true, KindSpells: true, KindLoot: true, KindMisc: true,
 }
 
+// Whose a combat, spell or pet-chatter line is (Line.Who), for
+// Sources.OtherWho. Lines it can't place carry no Who and are never
+// filtered by it.
+const (
+	WhoYou    = "you"    // by you, on you, or your own spell's landing
+	WhoPet    = "pet"    // by or on your pet
+	WhoOthers = "others" // anyone else, other players' pets included
+)
+
+// Whos lists every Who in display order.
+var Whos = []string{WhoYou, WhoPet, WhoOthers}
+
+var knownWhos = map[string]bool{WhoYou: true, WhoPet: true, WhoOthers: true}
+
 // otherKeyPrefix starts a category key ("other:system"). Named channel keys
 // are alphanumeric, so the colon can't collide with one.
 const otherKeyPrefix = ChannelOther + ":"
@@ -98,11 +112,31 @@ var (
 		`|.+ performs? an exceptional heal! \(\d+\)` +
 		`|.+ begins to glow\.` +
 		`|.+ lets loose a piercing blast\.)$`)
-	reExp       = regexp.MustCompile(`^You gain(?:ed)? (?:raid |party |group )?experience`)
-	reCamp      = regexp.MustCompile(`^It will take (?:you )?about \d+ (?:more )?seconds to prepare your camp\.$`)
+	reExp  = regexp.MustCompile(`^You gain(?:ed)? (?:raid |party |group )?experience`)
+	reCamp = regexp.MustCompile(`^It will take (?:you )?about \d+ (?:more )?seconds to prepare your camp\.$`)
 	// A guild MOTD logs as "Name - text" with no prefix.
 	reGuildMOTD = regexp.MustCompile(`^[A-Z][a-z]+ - .+`)
+	// Pets talk to their owner and call them Master: "Gobaner says 'Sorry,
+	// Master..calming down.'", "Gobaner tells you, 'Attacking a gnoll
+	// Master.'". Every pet in range talks, not only yours.
+	rePetChatter = regexp.MustCompile(`^(.+?) (?:says '|tells you, ').*\bMaster\b.*'$`)
+	// Lines about you: "You slash…", "…hits YOU…", "Your skin…".
+	reYouWord = regexp.MustCompile(`\b(?:[Yy]ou|YOU|[Yy]our|YOUR|[Yy]ourself)\b`)
+	// Your own spell damage. The client logs only your nukes and DoTs in
+	// this passive form; everyone else's read "X hit Y for N points of
+	// non-melee damage."
+	reMyNonMelee = regexp.MustCompile(`^.+ was hit by non-melee for \d+ points? of damage\.$`)
 )
+
+// myCastLandWindowMs is how long after "You begin casting X" a cast_on_other
+// landing for X counts as yours. The longest casts are around 10 seconds.
+const myCastLandWindowMs = 15_000
+
+// lastCast is the active character's last spell cast.
+type lastCast struct {
+	spell string // lowercased
+	at    int64  // unix ms
+}
 
 var systemPrefixes = []string{
 	motdPrefix,
@@ -134,58 +168,171 @@ const guildMOTDWindowMs = 3000
 type kindClassifier struct {
 	mu     sync.Mutex
 	motdAt map[string]int64 // lowercased character → unix ms
+	// cast is each character's last "You begin casting", so a landing
+	// that names no caster can still be told apart as yours.
+	cast map[string]lastCast
+	// petName gives the active character's pet name ("" = none). nil = no
+	// pet is ever known.
+	petName func() string
 }
 
 func newKindClassifier() *kindClassifier {
-	return &kindClassifier{motdAt: map[string]int64{}}
+	return &kindClassifier{motdAt: map[string]int64{}, cast: map[string]lastCast{}}
 }
 
-// reset forgets the MOTD state (replay start/stop, character change).
+// reset forgets the MOTD and last-cast state (replay start/stop, character
+// change).
 func (k *kindClassifier) reset() {
 	k.mu.Lock()
 	k.motdAt = map[string]int64{}
+	k.cast = map[string]lastCast{}
 	k.mu.Unlock()
 }
 
-// classify returns the kind of a non-chat line. A nil classifier skips the
-// guild MOTD guess.
-func (k *kindClassifier) classify(tsMs int64, character, msg string) string {
-	if k != nil {
-		char := strings.ToLower(character)
-		k.mu.Lock()
-		at, pending := k.motdAt[char]
-		delete(k.motdAt, char)
-		if strings.HasPrefix(msg, motdPrefix) {
-			k.motdAt[char] = tsMs
-		}
-		k.mu.Unlock()
-		if pending && tsMs-at <= guildMOTDWindowMs && tsMs >= at && reGuildMOTD.MatchString(msg) {
-			return KindSystem
+func (k *kindClassifier) setPetName(fn func() string) {
+	k.mu.Lock()
+	k.petName = fn
+	k.mu.Unlock()
+}
+
+// classify returns the kind of a non-chat line and, for combat, spells and
+// pet chatter, whose it is. A nil classifier skips the guild MOTD guess and
+// knows no casts or pet.
+func (k *kindClassifier) classify(tsMs int64, character, msg string) (kind, who string) {
+	kind, ev := classifyKindEvent(msg)
+	if k == nil {
+		return kind, whoOf(kind, msg, ev, "", false)
+	}
+	char := strings.ToLower(character)
+	k.mu.Lock()
+	at, pending := k.motdAt[char]
+	delete(k.motdAt, char)
+	if strings.HasPrefix(msg, motdPrefix) {
+		k.motdAt[char] = tsMs
+	}
+	if ev != nil && ev.Type == logparser.EventSpellCast {
+		if d, ok := ev.Data.(logparser.SpellCastData); ok {
+			k.cast[char] = lastCast{spell: strings.ToLower(d.SpellName), at: tsMs}
 		}
 	}
-	return classifyKind(msg)
+	mine := false
+	if ev != nil && ev.Type == logparser.EventSpellLanded {
+		lc, ok := k.cast[char]
+		mine = ok && tsMs >= lc.at && tsMs-lc.at <= myCastLandWindowMs && landedIs(ev, lc.spell)
+	}
+	petName := k.petName
+	k.mu.Unlock()
+	if pending && tsMs-at <= guildMOTDWindowMs && tsMs >= at && reGuildMOTD.MatchString(msg) {
+		return KindSystem, ""
+	}
+	pet := ""
+	if petName != nil {
+		pet = petName()
+	}
+	return kind, whoOf(kind, msg, ev, pet, mine)
+}
+
+// landedIs reports whether a spell-landed event could be spell (lowercased).
+func landedIs(ev *logparser.LogEvent, spell string) bool {
+	d, ok := ev.Data.(logparser.SpellLandedData)
+	if !ok || spell == "" {
+		return false
+	}
+	if strings.EqualFold(d.SpellName, spell) {
+		return true
+	}
+	for _, c := range d.Candidates {
+		if strings.EqualFold(c.SpellName, spell) {
+			return true
+		}
+	}
+	return false
+}
+
+// whoOf places a combat, spell or pet-chatter line. mine is true when the
+// line is a landing of the spell you just cast.
+func whoOf(kind, msg string, ev *logparser.LogEvent, pet string, mine bool) string {
+	if m := rePetChatter.FindStringSubmatch(msg); m != nil {
+		if pet != "" && strings.EqualFold(m[1], pet) {
+			return WhoPet
+		}
+		return WhoOthers
+	}
+	if kind != KindCombat && kind != KindSpells {
+		return ""
+	}
+	if ev != nil && ev.Type == logparser.EventSpellLanded {
+		if d, ok := ev.Data.(logparser.SpellLandedData); ok && d.Kind == logparser.SpellLandedKindYou {
+			return WhoYou
+		}
+		if mine {
+			return WhoYou
+		}
+	}
+	if reMyNonMelee.MatchString(msg) || reYouWord.MatchString(msg) {
+		return WhoYou
+	}
+	if pet != "" && mentions(msg, pet) {
+		return WhoPet
+	}
+	return WhoOthers
+}
+
+// mentions reports whether name appears in msg as a whole name (not inside
+// a longer word), ignoring case.
+func mentions(msg, name string) bool {
+	lm, ln := strings.ToLower(msg), strings.ToLower(name)
+	for from := 0; ; {
+		i := strings.Index(lm[from:], ln)
+		if i < 0 {
+			return false
+		}
+		i += from
+		end := i + len(ln)
+		if (i == 0 || !isNameByte(lm[i-1])) && (end == len(lm) || !isNameByte(lm[end])) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+func isNameByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '_'
 }
 
 // classifyKind is the stateless part of classify.
 func classifyKind(msg string) string {
+	kind, _ := classifyKindEvent(msg)
+	return kind
+}
+
+// classifyKindEvent is classifyKind plus the parser event behind the kind,
+// when there is one.
+func classifyKindEvent(msg string) (string, *logparser.LogEvent) {
 	for _, p := range systemPrefixes {
 		if strings.HasPrefix(msg, p) {
-			return KindSystem
+			return KindSystem, nil
 		}
 	}
 	if reCamp.MatchString(msg) || reExp.MatchString(msg) {
-		return KindSystem
+		return KindSystem, nil
 	}
 	if reLoot.MatchString(msg) || reMoney.MatchString(msg) {
-		return KindLoot
+		return KindLoot, nil
 	}
 	if reOtherCast.MatchString(msg) || reSpellChatter.MatchString(msg) {
-		return KindSpells
+		return KindSpells, nil
 	}
 	if ev, ok := logparser.ClassifyMessage(msg); ok {
 		if kind, ok := eventKinds[ev.Type]; ok {
-			return kind
+			return kind, &ev
 		}
 	}
-	return KindMisc
+	return KindMisc, nil
+}
+
+func (k *kindClassifier) petNameFunc() func() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.petName
 }

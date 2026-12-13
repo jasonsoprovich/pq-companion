@@ -1978,6 +1978,8 @@ func main() {
 		chatHistory = chatStore
 	}
 	chatWindows := chatwindow.NewEngine(chatWindowStore, hub, chatHistory, activeChar)
+	// Tells your pet's combat and chatter from everyone else's pets.
+	chatWindows.SetPetName(petTracker.PetName)
 	chatWindows.SetNameSource(func(name string) bool {
 		if snap, ok := rosterKeeper.Get(); ok {
 			for _, m := range snap.Members {

@@ -10,6 +10,7 @@ import type {
   ChatTestResult,
   ChatLine,
   ChatLineKind,
+  ChatLineWho,
   ChatVerdict,
   ChatWindowDef,
 } from '../../../types/chatWindow'
@@ -42,8 +43,10 @@ import {
   isOtherKey,
   mentionsMeRule,
   OTHER_KINDS,
+  OTHER_WHOS,
   otherKey,
   otherKindsOf,
+  otherWhoOf,
 } from '../../../lib/chatWindow'
 import { DEFAULT_MAX_TELL_TABS, tabsOffered } from '../../../lib/chatTabs'
 import TabsEditor from './TabsEditor'
@@ -145,6 +148,17 @@ export function SourcesTab({
       sources: { ...src, other_kinds: next.length === OTHER_KINDS.length ? undefined : next },
     })
   }
+  const whos = otherWhoOf(draft)
+  const toggleWho = (w: ChatLineWho, on: boolean): void => {
+    const next = OTHER_WHOS.map((o) => o.who).filter((x) => (x === w ? on : whos.includes(x)))
+    // Unticking the last one would hide every fight and spell line; keep it.
+    if (next.length === 0) return
+    setDraft({
+      ...draft,
+      sources: { ...src, other_who: next.length === OTHER_WHOS.length ? undefined : next },
+    })
+  }
+  const whoApplies = kinds.includes('combat') || kinds.includes('spells') || kinds.includes('misc')
   return (
     <div className="flex flex-col gap-4">
       <Box>
@@ -179,7 +193,9 @@ export function SourcesTab({
       <Box>
         <Check
           checked={!!src.other}
-          onChange={(v) => setDraft({ ...draft, sources: { ...src, other: v, other_kinds: undefined } })}
+          onChange={(v) =>
+            setDraft({ ...draft, sources: { ...src, other: v, other_kinds: undefined, other_who: undefined } })
+          }
           label="Other log lines"
           hint="Everything that isn’t chat, sorted into the kinds below. Combat and spells are busy; leave them off or give them their own tab. Starts empty."
         />
@@ -194,6 +210,29 @@ export function SourcesTab({
                 hint={o.hint}
               />
             ))}
+          </div>
+        )}
+        {src.other && whoApplies && (
+          <div className="flex flex-col gap-1.5 pl-5">
+            <span className="text-[11px] font-semibold" style={{ color: 'var(--color-muted-foreground)' }}>
+              Whose fights, spells and pet chatter
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {OTHER_WHOS.map((o) => (
+                <Check
+                  key={o.who}
+                  checked={whos.includes(o.who)}
+                  onChange={(v) => toggleWho(o.who, v)}
+                  label={o.label}
+                  hint={o.hint}
+                  disabled={whos.length === 1 && whos[0] === o.who}
+                />
+              ))}
+            </div>
+            <Hint>
+              Your pet is the one Zeal or your log names. A spell landing on a mob counts as yours when you
+              just cast that spell. System, loot and other lines always show.
+            </Hint>
           </div>
         )}
       </Box>

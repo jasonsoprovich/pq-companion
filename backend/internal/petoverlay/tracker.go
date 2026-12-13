@@ -280,6 +280,13 @@ func (t *Tracker) GetState() State {
 	return st
 }
 
+// PetName returns the current pet's name, "" when there is none.
+func (t *Tracker) PetName() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.st.Name
+}
+
 // ownerLocked returns the active character's name ("" without a provider).
 func (t *Tracker) ownerLocked() string {
 	if t.cfg.ActiveChar == nil {

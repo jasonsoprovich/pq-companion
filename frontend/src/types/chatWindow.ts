@@ -9,9 +9,14 @@ export interface ChatSources {
   other?: boolean
   // Kinds of other line to take; omitted = every kind.
   other_kinds?: ChatLineKind[]
+  // Whose combat, spell and pet-chatter lines to take; omitted = everyone's.
+  other_who?: ChatLineWho[]
 }
 
 export type ChatLineKind = 'system' | 'combat' | 'spells' | 'loot' | 'misc'
+
+// Whose a combat, spell or pet-chatter line is.
+export type ChatLineWho = 'you' | 'pet' | 'others'
 
 // A custom tab. Sources are channel keys, 'named:*' (any named channel),
 // 'other' (every other line) or 'other:<kind>'.
@@ -83,6 +88,7 @@ export interface ChatLine {
   channel: string
   // An other line's kind; omitted on chat.
   kind?: ChatLineKind
+  who?: ChatLineWho
   direction?: string
   speaker?: string
   peer?: string
