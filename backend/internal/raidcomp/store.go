@@ -135,7 +135,7 @@ type Store struct {
 // knowledge base (role taxonomy + starter encounters) is seeded on first
 // open: the taxonomy always, encounters only when the table is empty.
 func OpenStore(path string, resolveZoneID ZoneIDResolver) (*Store, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open user.db: %w", err)

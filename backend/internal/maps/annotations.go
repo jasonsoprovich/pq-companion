@@ -52,7 +52,7 @@ func OpenAnnotationStore(path string) (*AnnotationStore, error) {
 	// immediate write lock so a read-then-write tx waits on the busy handler
 	// instead of failing SQLITE_BUSY outright.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)&_txlock=immediate", path)
+		"file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)&_txlock=immediate", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open user.db: %w", err)

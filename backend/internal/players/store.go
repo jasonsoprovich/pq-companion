@@ -112,7 +112,7 @@ func OpenStore(path string) (*Store, error) {
 	// returns SQLITE_BUSY immediately, bypassing busy_timeout. Taking the write
 	// lock up front makes those txs wait on the busy handler instead — needed
 	// now that the pool allows >1 connection.
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)&_txlock=immediate", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)&_txlock=immediate", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open user.db: %w", err)

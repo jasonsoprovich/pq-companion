@@ -518,9 +518,9 @@ func (m *Manager) ApplyPendingImport() (bool, error) {
 // a consistent snapshot at dest. Uses a short-lived connection — never
 // touches whatever long-lived connections the rest of the app holds.
 func vacuumInto(srcPath, destPath string) error {
-	// `?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)` matches how
+	// `?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)` matches how
 	// the other stores open user.db.
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)", srcPath)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)", srcPath)
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return err

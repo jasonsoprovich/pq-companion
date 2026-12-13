@@ -48,7 +48,7 @@ type Store struct {
 // OpenStore opens user.db and runs the pop_flag_state migration. Coexists with
 // the keyring / players / character / trigger stores under WAL mode.
 func OpenStore(path string) (*Store, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open user.db: %w", err)

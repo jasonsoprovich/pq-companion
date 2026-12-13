@@ -60,7 +60,7 @@ type FightFilter struct {
 // Mirrors the conventions used by trigger/character/backup stores: WAL
 // journal, generous busy_timeout for shared-DB contention, single open conn.
 func OpenHistoryStore(path string) (*HistoryStore, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(30000)", path)
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(30000)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open user.db: %w", err)
