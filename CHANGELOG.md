@@ -9,6 +9,21 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.7 — 2026-12-13
+
+PQ Companion can now keep everything in one folder you can copy to another PC: turn on portable mode in the zip download. Chat Windows can show just your own fights, spells or pet, and triggers, overlays and chat windows react to log lines noticeably faster.
+
+### Highlights
+- **Portable mode** — the zip download can keep every setting, trigger, overlay layout, history and backup in a `data` folder next to PQ Companion.exe instead of your user profile, so moving to a new PC is just copying the folder. Turn it on in Settings → Advanced → Portable mode (or put an empty `portable.txt` next to the exe). On the first portable launch it offers to copy your current setup over, leaving the originals untouched. Updating stays the same: extract the new zip over the folder. Nothing changes for the installed version or for zip users who don't turn it on.
+- **Installed vs portable help** — a new help article compares the two side by side (updates, shortcuts, where data lives, moving PCs, backups) so you can pick the one that suits you.
+- **Whose lines a chat window shows** — windows taking combat, spell or pet-chatter lines can now keep yours, your pet's and everyone else's separately, e.g. your own nukes and DoTs without the whole raid's, or your pet's chatter without everyone else's pets.
+- **Faster reactions to the log** — the log is read every 100ms instead of every 250ms, chat window lines go out straight away, and storing chat, loot and kills no longer slows the line pipeline during busy raids on Windows.
+- **Item Info shows if you can use it** — like Zeal's item window, the Classes and Races lines turn green when your current character can use the item and red when it can't.
+
+### Fixes
+- **Casting chatter in Misc** — other players' interrupts, recovered concentration, cut-off songs, exceptional heals, glowing clickies and the bard piercing-blast emote landed in Misc and flooded windows that showed it. They're now filed under Spells.
+- **Trigger alerts lined up on the left** — with no alignment set, a burst of alerts in the middle of the screen lined up on their left edges. They're centered again, as before. Alignments you've set behave as they did.
+
 ## v1.0.6 — 2026-12-12
 
 Bard instruments now show their modifier, and the item search can find and rank them by it. Text-to-speech gets a Pronunciations list so voices say EQ names the way you want, and the Plane of Time B Shadow bosses show up on the NPC overlay again.
