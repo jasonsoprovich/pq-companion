@@ -37,6 +37,7 @@ import { ItemIcon } from '../Icon'
 import { ResistChip } from '../ResistChip'
 import { mod2List, mod2Value } from '../../lib/itemMod2'
 import { skillModOf } from '../../lib/itemSkillMod'
+import { instrumentModOf, instrumentModPct } from '../../lib/itemInstrumentMod'
 import SpellHoverCard from '../SpellHoverCard'
 import WishlistStarButton from '../WishlistStarButton'
 import ItemHoverCard from '../ItemHoverCard'
@@ -369,6 +370,8 @@ function FactsSection({ item, theme, vis }: SectionProps): React.ReactElement | 
   }
   const skillMod = vis('facts.stats') ? skillModOf(item) : null
   if (skillMod) add('skillmod', <Chip label={skillMod.skill} value={`${skillMod.value > 0 ? '+' : ''}${skillMod.value}%`} theme={theme} />)
+  const instMod = vis('facts.stats') ? instrumentModOf(item) : null
+  if (instMod) add('instmod', <Chip label={`${instMod.skill} Mod`} value={instrumentModPct(instMod)} theme={theme} />)
   if (vis('facts.level') && item.req_level > 0) add('req', <Chip label="Req Lv" value={item.req_level} theme={theme} />)
   if (vis('facts.level') && item.rec_level > 0) add('rec', <Chip label="Rec Lv" value={item.rec_level} theme={theme} />)
   if (vis('facts.stack') && item.stackable > 0 && item.stack_size > 1) add('stack', <Chip label="Stack" value={item.stack_size} theme={theme} />)

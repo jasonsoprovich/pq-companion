@@ -65,6 +65,13 @@ type Item struct {
 	SkillModType  int `json:"skill_mod_type"`
 	SkillModValue int `json:"skill_mod_value"`
 
+	// BardType/BardValue are the bard instrument modifier: songs of skill
+	// BardType (23 Wind, 24 Stringed, 25 Brass, 26 Percussion, 50 Singing,
+	// 51 All) scale by BardValue/10 while the item is equipped (34 = 3.4x).
+	// BardValue 0 = not an instrument. See instrument_mod.go.
+	BardType  int `json:"bard_type"`
+	BardValue int `json:"bard_value"`
+
 	// Effects
 	ClickEffect int    `json:"click_effect"`
 	ClickName   string `json:"click_name"`
@@ -178,6 +185,10 @@ func (m Mod2Stats) Capped() Mod2Stats {
 	}
 }
 
+// InstrumentFilterAny is the ItemFilter.BardType value matching every item
+// with an instrument modifier, regardless of type.
+const InstrumentFilterAny = -1
+
 // ItemFilter holds filter parameters for SearchItems.
 // Zero values mean "no filter" for all fields except ItemType, where -1 means "any".
 type ItemFilter struct {
@@ -192,23 +203,27 @@ type ItemFilter struct {
 	// HideNoDrop excludes NO DROP items (items.nodrop = 0) — for finding
 	// gear that can be handed to a charmed pet or traded to an alt.
 	HideNoDrop bool
-	MinSTR     int
-	MinSTA     int
-	MinAGI     int
-	MinDEX     int
-	MinWIS     int
-	MinINT     int
-	MinCHA     int
-	MinHP      int
-	MinMana    int
-	MinAC      int
-	MinMR      int
-	MinCR      int
-	MinDR      int
-	MinFR      int
-	MinPR      int
-	Limit      int
-	Offset     int
+	// BardType filters to instrument-mod items: 0 = no filter,
+	// InstrumentFilterAny = any instrument mod, otherwise an items.bardtype
+	// code. Any non-zero value sorts results by modifier, highest first.
+	BardType int
+	MinSTR   int
+	MinSTA   int
+	MinAGI   int
+	MinDEX   int
+	MinWIS   int
+	MinINT   int
+	MinCHA   int
+	MinHP    int
+	MinMana  int
+	MinAC    int
+	MinMR    int
+	MinCR    int
+	MinDR    int
+	MinFR    int
+	MinPR    int
+	Limit    int
+	Offset   int
 }
 
 // NPC represents a row from the npc_types table.

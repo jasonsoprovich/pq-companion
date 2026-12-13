@@ -35,6 +35,9 @@ import {
 } from '../lib/itemHelpers'
 import { mod2List, mod2Value } from '../lib/itemMod2'
 import { skillModOf, SKILL_MOD_HINT } from '../lib/itemSkillMod'
+import {
+  instrumentModOf, instrumentModValue, INSTRUMENT_MOD_HINT,
+} from '../lib/itemInstrumentMod'
 import { ItemIcon } from './Icon'
 import { ItemTradeskillsTab } from './RecipeView'
 import { SourceNPCTable } from './SourceNPCTable'
@@ -91,6 +94,7 @@ function OverviewTab({ item, copied, onCopy, sources, onNavigate }: {
   const hasResists = item.mr > 0 || item.cr > 0 || item.dr > 0 || item.fr > 0 || item.pr > 0
   const mod2 = mod2List(item)
   const skillMod = skillModOf(item)
+  const instrumentMod = instrumentModOf(item)
   const hasEffects =
     (item.click_effect > 0 && !!item.click_name) ||
     (item.proc_effect > 0 && !!item.proc_name) ||
@@ -183,6 +187,13 @@ function OverviewTab({ item, copied, onCopy, sources, onNavigate }: {
           <StatRow label={skillMod.skill}
             value={`${skillMod.value > 0 ? '+' : ''}${skillMod.value}%`}
             title={SKILL_MOD_HINT} />
+        </Section>
+      )}
+      {instrumentMod && (
+        <Section title="Instrument Mod">
+          <StatRow label={instrumentMod.skill}
+            value={instrumentModValue(instrumentMod)}
+            title={INSTRUMENT_MOD_HINT} />
         </Section>
       )}
       {hasEffects && (

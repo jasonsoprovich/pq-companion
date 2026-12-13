@@ -231,6 +231,9 @@ export interface ItemSearchFilter {
   minDR?: number
   minFR?: number
   minPR?: number
+  // Instrument mod filter: -1 = any, else an items.bardtype code. Results
+  // come back sorted by modifier, highest first.
+  bardType?: number
 }
 
 export function searchItems(
@@ -248,6 +251,7 @@ export function searchItems(
   if (filter.slot && filter.slot > 0) params.set('slot', String(filter.slot))
   if (filter.itemType !== undefined && filter.itemType >= 0) params.set('item_type', String(filter.itemType))
   if (filter.hideNoDrop) params.set('hide_nodrop', '1')
+  if (filter.bardType) params.set('bard_type', String(filter.bardType))
   if (filter.minSTR && filter.minSTR > 0) params.set('min_str', String(filter.minSTR))
   if (filter.minSTA && filter.minSTA > 0) params.set('min_sta', String(filter.minSTA))
   if (filter.minAGI && filter.minAGI > 0) params.set('min_agi', String(filter.minAGI))

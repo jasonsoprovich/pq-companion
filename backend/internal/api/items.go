@@ -359,6 +359,7 @@ func (h *itemsHandler) search(w http.ResponseWriter, r *http.Request) {
 		Slot:       queryInt(r, "slot", 0),
 		ItemType:   queryInt(r, "item_type", -1),
 		HideNoDrop: r.URL.Query().Get("hide_nodrop") == "1",
+		BardType:   queryInt(r, "bard_type", 0),
 		MinSTR:     queryInt(r, "min_str", 0),
 		MinSTA:     queryInt(r, "min_sta", 0),
 		MinAGI:     queryInt(r, "min_agi", 0),

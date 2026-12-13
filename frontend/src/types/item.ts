@@ -79,6 +79,10 @@ export interface Item {
   // lib/itemSkillMod.ts). Optional for older backends.
   skill_mod_type?: number
   skill_mod_value?: number
+  // Bard instrument modifier (see lib/itemInstrumentMod.ts). Optional for
+  // older backends.
+  bard_type?: number
+  bard_value?: number
   req_level: number
 
   // Effects

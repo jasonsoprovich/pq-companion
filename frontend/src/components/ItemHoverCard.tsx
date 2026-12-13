@@ -24,6 +24,7 @@ import {
 import type { Item } from '../types/item'
 import { mod2List, mod2Value } from '../lib/itemMod2'
 import { skillModOf, skillModText } from '../lib/itemSkillMod'
+import { instrumentModOf, instrumentModText } from '../lib/itemInstrumentMod'
 
 const OPEN_DELAY_MS = 300
 const CURSOR_OFFSET = 12
@@ -199,8 +200,10 @@ function CardBody({
   const resists = resistList(item)
   const mod2 = mod2List(item)
   const skillMod = skillModOf(item)
+  const instrumentMod = instrumentModOf(item)
   const effects = [
     skillMod && `Skill mod: ${skillModText(skillMod)}`,
+    instrumentMod && `Instrument: ${instrumentModText(instrumentMod)}`,
     item.click_name && `Click: ${item.click_name}`,
     item.proc_name && `Proc: ${item.proc_name}`,
     item.worn_name && `Worn: ${item.worn_name}`,

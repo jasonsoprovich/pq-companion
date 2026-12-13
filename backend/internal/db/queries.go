@@ -24,6 +24,7 @@ const itemColumns = `
   i.slots, i.classes, i.races, i.weight, i.size,
   i.reclevel, i.reqlevel,
   i.skillmodtype, i.skillmodvalue,
+  i.bardtype, i.bardvalue,
   i.clickeffect,
   COALESCE(NULLIF(i.clickname, ''), (SELECT s.name FROM spells_new s WHERE s.id = i.clickeffect), '') AS clickname,
   i.proceffect,
@@ -79,6 +80,7 @@ func scanItem(row interface {
 		&it.Slots, &it.Classes, &it.Races, &it.Weight, &it.Size,
 		&it.RecLevel, &it.ReqLevel,
 		&it.SkillModType, &it.SkillModValue,
+		&it.BardType, &it.BardValue,
 		&it.ClickEffect, &it.ClickName, &it.ProcEffect, &it.ProcName,
 		&it.WornEffect, &it.WornName, &it.WornLevel, &it.FocusEffect, &it.FocusName,
 		&it.ScrollEffect, &it.ScrollName,
@@ -367,6 +369,15 @@ func (db *DB) SearchItems(f ItemFilter) (*SearchResult[Item], error) {
 		// nodrop = 0 marks a NO DROP item; anything else is tradeable.
 		where += " AND nodrop != 0"
 	}
+	switch {
+	case f.BardType == InstrumentFilterAny:
+		where += " AND bardvalue > 0"
+	case f.BardType > 0:
+		// An "all instruments" item (bardtype 51, e.g. the bard epic) boosts
+		// every song skill, so it belongs in each per-type list too.
+		where += " AND bardvalue > 0 AND (bardtype = ? OR bardtype = ?)"
+		args = append(args, f.BardType, bardTypeAll)
+	}
 	if f.MinSTR > 0 {
 		where += " AND astr >= ?"
 		args = append(args, f.MinSTR)
@@ -447,9 +458,14 @@ func (db *DB) SearchItems(f ItemFilter) (*SearchResult[Item], error) {
 		return nil, fmt.Errorf("count items: %w", err)
 	}
 
+	// An instrument filter ranks by modifier, strongest first.
+	order := "i.Name"
+	if f.BardType != 0 {
+		order = "i.bardvalue DESC, i.Name"
+	}
 	q := fmt.Sprintf(
-		"SELECT %s FROM items i WHERE i.%s ORDER BY i.Name LIMIT ? OFFSET ?",
-		itemColumns, where,
+		"SELECT %s FROM items i WHERE i.%s ORDER BY %s LIMIT ? OFFSET ?",
+		itemColumns, where, order,
 	)
 	rows, err := db.Query(q, append(args, f.Limit, f.Offset)...)
 	if err != nil {

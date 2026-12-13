@@ -1110,3 +1110,46 @@ func TestItemPrices(t *testing.T) {
 		t.Error("missing id should be omitted")
 	}
 }
+
+func TestSearchItemsInstrumentFilter(t *testing.T) {
+	d := openTestDB(t)
+	const stringed = 24
+	res, err := d.SearchItems(db.ItemFilter{
+		ItemType: -1, BardType: stringed, Limit: 100,
+	})
+	if err != nil {
+		t.Fatalf("SearchItems: %v", err)
+	}
+	if len(res.Items) == 0 {
+		t.Fatal("expected stringed instrument items")
+	}
+	sawLute := false
+	for i, it := range res.Items {
+		if it.BardValue <= 0 || (it.BardType != stringed && it.BardType != 51) {
+			t.Errorf("%s: bard_type=%d value=%d, want stringed or all",
+				it.Name, it.BardType, it.BardValue)
+		}
+		if i > 0 && it.BardValue > res.Items[i-1].BardValue {
+			t.Errorf("not sorted by modifier: %s (%d) after %s (%d)",
+				it.Name, it.BardValue,
+				res.Items[i-1].Name, res.Items[i-1].BardValue)
+		}
+		if it.ID == 27994 {
+			sawLute = true
+		}
+	}
+	if !sawLute {
+		t.Error("Lute of the Flowing Waters (27994) missing")
+	}
+
+	all, err := d.SearchItems(db.ItemFilter{
+		ItemType: -1, BardType: db.InstrumentFilterAny, Limit: 1,
+	})
+	if err != nil {
+		t.Fatalf("SearchItems any: %v", err)
+	}
+	if all.Total <= res.Total {
+		t.Errorf("any-instrument total %d should exceed stringed %d",
+			all.Total, res.Total)
+	}
+}

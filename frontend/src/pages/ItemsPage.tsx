@@ -26,6 +26,10 @@ import {
   weightLabel,
 } from '../lib/itemHelpers'
 import { ItemIcon } from '../components/Icon'
+import {
+  INSTRUMENT_FILTER_ANY, INSTRUMENT_MOD_HINT, INSTRUMENT_TYPES,
+  instrumentModOf, instrumentModText, instrumentModValue,
+} from '../lib/itemInstrumentMod'
 import RawDataModal from '../components/RawDataModal'
 import ItemCompareModal from '../components/ItemCompareModal'
 import { SourceNPCTable } from '../components/SourceNPCTable'
@@ -114,6 +118,8 @@ interface FilterState {
   slot: number
   itemType: number
   hideNoDrop: boolean
+  // 0 = off, INSTRUMENT_FILTER_ANY = any instrument mod, else a bardtype.
+  bardType: number
   minHP: string
   minMana: string
   minAC: string
@@ -133,7 +139,7 @@ interface FilterState {
 
 const EMPTY_FILTER: FilterState = {
   race: 0, class: 0, minLevel: '', maxLevel: '',
-  slot: 0, itemType: -1, hideNoDrop: false,
+  slot: 0, itemType: -1, hideNoDrop: false, bardType: 0,
   minHP: '', minMana: '', minAC: '',
   minSTR: '', minSTA: '', minAGI: '', minDEX: '',
   minWIS: '', minINT: '', minCHA: '',
@@ -149,6 +155,8 @@ function filterToApiParams(f: FilterState): ItemSearchFilter {
     slot: f.slot > 0 ? f.slot : undefined,
     itemType: f.itemType >= 0 ? f.itemType : undefined,
     hideNoDrop: f.hideNoDrop || undefined,
+    // ?? 0 covers filters cached before this field existed.
+    bardType: (f.bardType ?? 0) !== 0 ? f.bardType : undefined,
     minHP: parseInt(f.minHP) > 0 ? parseInt(f.minHP) : undefined,
     minMana: parseInt(f.minMana) > 0 ? parseInt(f.minMana) : undefined,
     minAC: parseInt(f.minAC) > 0 ? parseInt(f.minAC) : undefined,
@@ -176,6 +184,12 @@ function activeChips(f: FilterState): { key: keyof FilterState; label: string }[
   if (f.slot > 0) chips.push({ key: 'slot', label: `Slot: ${ITEM_SLOTS.find(s => s.value === f.slot)?.label ?? f.slot}` })
   if (f.itemType >= 0) chips.push({ key: 'itemType', label: `Type: ${ITEM_TYPES.find(t => t.value === f.itemType)?.label ?? f.itemType}` })
   if (f.hideNoDrop) chips.push({ key: 'hideNoDrop', label: 'Hide NO DROP' })
+  if ((f.bardType ?? 0) !== 0) {
+    const t = f.bardType === INSTRUMENT_FILTER_ANY
+      ? 'Any'
+      : INSTRUMENT_TYPES.find((x) => x.value === f.bardType)?.label ?? f.bardType
+    chips.push({ key: 'bardType', label: `Instrument: ${t}` })
+  }
   if (parseInt(f.minHP) > 0) chips.push({ key: 'minHP', label: `HP ≥ ${f.minHP}` })
   if (parseInt(f.minMana) > 0) chips.push({ key: 'minMana', label: `Mana ≥ ${f.minMana}` })
   if (parseInt(f.minAC) > 0) chips.push({ key: 'minAC', label: `AC ≥ ${f.minAC}` })
@@ -309,6 +323,20 @@ function FilterModal({ filter, onChange, onClose }: FilterModalProps): React.Rea
                 <select value={draft.itemType} onChange={(e) => set('itemType', Number(e.target.value))} className="rounded px-2 py-1 text-xs outline-none" style={selectStyle}>
                   <option value={-1}>Any Type</option>
                   {ITEM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label
+                  className="text-[11px]"
+                  style={{ color: 'var(--color-muted-foreground)' }}
+                  title="Bard instrument modifier. Results are sorted by modifier, highest first."
+                >
+                  Instrument Mod
+                </label>
+                <select value={draft.bardType ?? 0} onChange={(e) => set('bardType', Number(e.target.value))} className="rounded px-2 py-1 text-xs outline-none" style={selectStyle}>
+                  <option value={0}>Off</option>
+                  <option value={INSTRUMENT_FILTER_ANY}>Any Instrument</option>
+                  {INSTRUMENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
             </div>
@@ -603,6 +631,8 @@ function SearchPane({ selectedId, onSelect }: SearchPaneProps): React.ReactEleme
                 <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-muted)' }}>
                   {effectiveItemTypeLabel(item.item_class, item.item_type)}
                   {item.req_level > 0 && ` · Req ${item.req_level}`}
+                  {(filter.bardType ?? 0) !== 0 && instrumentModOf(item) &&
+                    ` · ${instrumentModText(instrumentModOf(item)!)}`}
                 </div>
               </div>
               {upgrades.get(item.id) && (
@@ -643,7 +673,7 @@ function SearchPane({ selectedId, onSelect }: SearchPaneProps): React.ReactEleme
 
 interface StatRowProps {
   label: string
-  value: string | number
+  value: React.ReactNode
 }
 
 function StatRow({ label, value }: StatRowProps): React.ReactElement {
@@ -710,6 +740,7 @@ function OverviewTab({ item, copied, onCopy, sources }: OverviewTabProps): React
     item.hp > 0 || item.mana > 0 || item.str > 0 || item.sta > 0 || item.agi > 0 ||
     item.dex > 0 || item.wis > 0 || item.int > 0 || item.cha > 0
   const hasResists = item.mr > 0 || item.cr > 0 || item.dr > 0 || item.fr > 0 || item.pr > 0
+  const instrumentMod = instrumentModOf(item)
   const hasEffects =
     (item.click_effect > 0 && !!item.click_name) ||
     (item.proc_effect > 0 && !!item.proc_name) ||
@@ -802,6 +833,19 @@ function OverviewTab({ item, copied, onCopy, sources }: OverviewTabProps): React
           {item.dr > 0 && <StatRow label="Disease" value={`+${item.dr}`} />}
           {item.fr > 0 && <StatRow label="Fire" value={`+${item.fr}`} />}
           {item.pr > 0 && <StatRow label="Poison" value={`+${item.pr}`} />}
+        </Section>
+      )}
+
+      {instrumentMod && (
+        <Section title="Instrument Mod">
+          <StatRow
+            label={instrumentMod.skill}
+            value={
+              <span title={INSTRUMENT_MOD_HINT}>
+                {instrumentModValue(instrumentMod)}
+              </span>
+            }
+          />
         </Section>
       )}
 
