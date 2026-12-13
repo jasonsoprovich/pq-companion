@@ -2543,6 +2543,22 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.6 — Instrument mods, TTS pronunciations, PoTime B Shadows
+
+- **Instrument modifiers** — items expose `bard_type`/`bard_value`; item
+  pages, hover cards and the Item Info overlay show e.g. "Stringed +240%
+  (3.4x)".
+- **Items search: Instrument Mod filter** — any instrument or one type
+  (Wind/Stringed/Brass/Percussion/Singing/All); results sort by modifier,
+  highest first. All Instruments items appear under every type.
+- **TTS Pronunciations** — global phonetic transforms (Settings → Audio)
+  applied to every spoken alert on every voice engine: whole-word,
+  case-insensitive, longest-first, single pass. Stored in config.yaml;
+  test-a-line preview and a `text = spoken as` text view for sharing.
+- **Plane of Time B Shadow copies** — "Shadow of …" bosses (script-renamed,
+  loot-cleared respawns) resolve to their original npc type on the NPC
+  overlay, and the Loot view says they drop nothing.
+
 ## v1.0.5 — Browser-style back/forward, auto log trim, Cure Alerts
 
 - **Back/forward** — Alt+← / Alt+→ and the mouse side buttons step
