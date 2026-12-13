@@ -28,7 +28,11 @@ type History interface {
 }
 
 const (
+	// flushInterval is the fallback flush. Appends normally go out
+	// flushCoalesce after the first one queued, so a burst of lines from one
+	// log read travels as one event without waiting for the tick.
 	flushInterval  = 250 * time.Millisecond
+	flushCoalesce  = 15 * time.Millisecond
 	expiryInterval = 5 * time.Second
 )
 
@@ -47,6 +51,8 @@ type Engine struct {
 	compSelf string
 	// pending holds each window's appends since the last flush.
 	pending map[string][]Line
+	// kick wakes Start to flush soon after an append (buffered, 1).
+	kick chan struct{}
 	// lastEpoch makes every epoch unique and increasing, across restarts too
 	// (it starts from the clock).
 	lastEpoch int64
@@ -81,6 +87,7 @@ func NewEngine(store *Store, hub Broadcaster, history History, activeChar func()
 		now:        time.Now,
 		comp:       map[string]*compiledWindow{},
 		pending:    map[string][]Line{},
+		kick:       make(chan struct{}, 1),
 		filledFor:  map[string]string{},
 		kinds:      newKindClassifier(),
 		links:      newLinkCorrelator(),
@@ -118,6 +125,13 @@ func (e *Engine) Start(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-flush.C:
+			e.flush()
+		case <-e.kick:
+			select {
+			case <-time.After(flushCoalesce):
+			case <-ctx.Done():
+				return
+			}
 			e.flush()
 		case <-expiry.C:
 			e.expirePins()
@@ -229,6 +243,10 @@ func (e *Engine) appendLocked(w *Window, l Line, pinMinutes int, nowMs int64) {
 		}
 	}
 	e.pending[w.Def.ID] = append(e.pending[w.Def.ID], l)
+	select {
+	case e.kick <- struct{}{}:
+	default:
+	}
 }
 
 // flush sends every window's queued appends as one event.

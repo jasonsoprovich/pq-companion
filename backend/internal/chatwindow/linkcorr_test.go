@@ -231,3 +231,28 @@ func TestLinksOffSkipsPairingAndStrips(t *testing.T) {
 	e.HandleLine(t0, "Bob says, 'Diamond'")
 	expect(t, e, id, "Amy says, 'no pipe'", "Bob says, 'Diamond'")
 }
+
+// A line no window shows isn't held for its pipe line, so it can't hold up
+// the shown lines behind it, and its late pipe line pairs as an orphan.
+func TestLinkUnshownLineNotHeld(t *testing.T) {
+	e, _, _ := newTestEngine(nil)
+	e.SetItemNames(linkLookup)
+	def := mustCreate(t, e, WindowDef{Name: "guild", Sources: Sources{
+		Channels: []string{"guild"},
+	}})
+	e.AddPipeChat("Osui", "Bob tells the guild, 'hi'") // pipe chat is live
+	e.HandleLine(t0, "Bob tells the guild, 'hi'")
+	e.HandleLine(t0, "You slash a gnoll for 20 points of damage.")
+	e.HandleLine(t0, "Bob tells the guild, 'again'")
+	e.AddPipeChat("Osui", "Bob tells the guild, 'again'")
+	if len(e.held) != 0 {
+		t.Fatalf("held %d lines, want 0", len(e.held))
+	}
+	expect(t, e, def.ID, "Bob tells the guild, 'hi'", "Bob tells the guild, 'again'")
+	// The combat line's pipe copy arrives late: it pairs with the orphan
+	// instead of sitting in the buffer to poison the key later.
+	e.AddPipeChat("Osui", "You slash a gnoll for 20 points of damage.")
+	if len(e.links.pipe) != 0 {
+		t.Fatalf("pipe buffer %d, want 0", len(e.links.pipe))
+	}
+}

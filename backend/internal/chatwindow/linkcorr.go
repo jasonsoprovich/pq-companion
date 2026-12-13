@@ -310,20 +310,36 @@ func (e *Engine) pairLocked(raw string, line Line) {
 	now := e.now()
 	key := linkKey(raw, line)
 	h := heldLine{line: line, key: key}
+	// A line no window shows has nothing to wait for: its links would
+	// never be seen, and holding it would hold up every line behind it.
+	// It still takes (or leaves an orphan for) its pipe line so pairing
+	// stays in step.
+	shown := e.shownAnywhereLocked(&line)
 	if links, ok := e.links.take(key, now); ok {
 		h.line.Links, h.settled = links, true
-	} else if !e.links.live(now) {
+	} else if !e.links.live(now) || !shown {
 		e.links.addOrphan(key, now)
 		h.settled = true
 	} else {
 		h.deadline = now.Add(linkHold)
 	}
-	if len(e.held) == 0 && h.settled {
+	if h.settled && (len(e.held) == 0 || !shown) {
 		e.deliverLocked(h.line)
 		return
 	}
 	e.held = append(e.held, h)
 	e.releaseHeldLocked(now)
+}
+
+// shownAnywhereLocked reports whether an enabled window would show l.
+func (e *Engine) shownAnywhereLocked(l *Line) bool {
+	for _, w := range e.windows {
+		cw := e.comp[w.Def.ID]
+		if w.Def.Enabled && cw != nil && cw.evaluate(l).shown() {
+			return true
+		}
+	}
+	return false
 }
 
 // anyLinksLocked reports whether an enabled window shows item links.
