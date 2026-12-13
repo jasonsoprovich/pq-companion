@@ -21,7 +21,8 @@ func TestParseChunkParksUnterminatedLine(t *testing.T) {
 }
 
 // TestFlushStaleRemainder confirms the parked line is emitted only after it has
-// survived one idle poll (stability gate), then exactly once.
+// survived one idle poll and remainderSettle (stability gate), then exactly
+// once.
 func TestFlushStaleRemainder(t *testing.T) {
 	tl := &Tailer{}
 	const msg = "It will take about 10 more seconds to prepare camp."
@@ -31,7 +32,12 @@ func TestFlushStaleRemainder(t *testing.T) {
 	if ev, raws := tl.flushStaleRemainder(); len(ev) != 0 || len(raws) != 0 {
 		t.Fatalf("first idle poll should emit nothing, got ev=%d raws=%d", len(ev), len(raws))
 	}
-	// Second idle poll: flushes the line.
+	// Second idle poll, too soon after the write: still nothing.
+	if _, raws := tl.flushStaleRemainder(); len(raws) != 0 {
+		t.Fatalf("a fresh remainder must settle first, got %d", len(raws))
+	}
+	// Once it has settled, the next idle poll flushes the line.
+	tl.remainderAt = tl.remainderAt.Add(-remainderSettle)
 	_, raws := tl.flushStaleRemainder()
 	if len(raws) != 1 || raws[0].msg != msg {
 		t.Fatalf("expected flushed raw %q, got %+v", msg, raws)

@@ -16,7 +16,19 @@ import (
 )
 
 const (
-	pollInterval = 250 * time.Millisecond
+	// pollInterval is how often the log is checked for new bytes. Each check
+	// is one stat on the open handle (and only reads when the file grew), so
+	// it can be short; it's the floor on how late a line reaches triggers,
+	// overlays and chat windows.
+	pollInterval = 100 * time.Millisecond
+	// charScanInterval is how often the EQ folder is scanned for the most
+	// recently written eqlog file (the active character). A scan lists the
+	// whole EQ folder, thousands of files, so it runs less often than the
+	// poll; a character switch is still picked up within a second.
+	charScanInterval = time.Second
+	// remainderSettle is how long an unterminated final line must sit
+	// unchanged before it's flushed as complete (see flushStaleRemainder).
+	remainderSettle = 500 * time.Millisecond
 	// maxReadPerTick caps how many bytes are consumed in a single poll cycle to
 	// avoid blocking the goroutine when the file is very large on first open.
 	maxReadPerTick = 1 << 20 // 1 MiB
@@ -69,11 +81,15 @@ type Tailer struct {
 	file              *os.File
 	filePath          string
 	offset            int64
-	remainder         []byte // incomplete line fragment from the previous read
-	remainderStable   bool   // remainder survived one idle poll — safe to flush as a complete line
-	detectedCharacter string // last auto-detected character name (empty when manually configured)
-	paused            bool   // true while a log replay session owns the dispatch pipeline
-	seq               uint64 // last line sequence number handed out (see SetBatchHooks)
+	remainder         []byte    // incomplete line fragment from the previous read
+	remainderStable   bool      // remainder survived one idle poll — safe to flush as a complete line
+	remainderAt       time.Time // when the current remainder was parked
+	charScanAt        time.Time // last active-character folder scan (tick only)
+	charScanName      string    // that scan's result
+	charScanPath      string    // the EQ folder that scan covered
+	detectedCharacter string    // last auto-detected character name (empty when manually configured)
+	paused            bool      // true while a log replay session owns the dispatch pipeline
+	seq               uint64    // last line sequence number handed out (see SetBatchHooks)
 	// norm turns Zeal abbreviated chat back into the game's wording for the
 	// current file (see ChatNormalizer).
 	norm *ChatNormalizer
@@ -229,7 +245,7 @@ func (t *Tailer) tick() {
 	// then in-game camped Osui and logged in as Nariana. The companion
 	// should follow the in-game character, not stay pinned to the stale
 	// manual selection.
-	autoDetectedChar := ResolveActiveCharacter(cfg.EQPath)
+	autoDetectedChar := t.scanActiveCharacter(cfg.EQPath)
 	manualChar := cfg.Character
 	autoDetected := manualChar == ""
 
@@ -300,6 +316,19 @@ func (t *Tailer) tick() {
 	if t.onBatchDone != nil {
 		t.onBatchDone()
 	}
+}
+
+// scanActiveCharacter is ResolveActiveCharacter for tick, rescanning the EQ
+// folder at most every charScanInterval (or at once when the folder
+// changed). Only tick calls it, so it needs no lock.
+func (t *Tailer) scanActiveCharacter(eqPath string) string {
+	if time.Since(t.charScanAt) < charScanInterval && t.charScanPath == eqPath {
+		return t.charScanName
+	}
+	t.charScanAt = time.Now()
+	t.charScanPath = eqPath
+	t.charScanName = ResolveActiveCharacter(eqPath)
+	return t.charScanName
 }
 
 // SetBatchHooks registers callbacks around each batch of lines the tailer
@@ -465,6 +494,9 @@ func (t *Tailer) flushStaleRemainder() ([]LogEvent, []rawLine) {
 		t.remainderStable = true // give EQ one more poll to finish the write
 		return nil, nil
 	}
+	if time.Since(t.remainderAt) < remainderSettle {
+		return nil, nil // polls are short; give the write a moment longer
+	}
 
 	line := strings.TrimRight(string(t.remainder), "\r")
 	ts, msg, ok := t.norm.ParseRawLine(line)
@@ -512,6 +544,7 @@ func (t *Tailer) parseChunk(data []byte) ([]LogEvent, []rawLine) {
 		if idx == -1 {
 			t.remainder = make([]byte, len(data))
 			copy(t.remainder, data)
+			t.remainderAt = time.Now()
 			break
 		}
 
