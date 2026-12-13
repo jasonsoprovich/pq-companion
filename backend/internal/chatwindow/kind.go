@@ -88,6 +88,16 @@ var (
 	// Other players' casts, which the parser leaves alone (it only tracks
 	// your own).
 	reOtherCast = regexp.MustCompile(`^.+ begins to (?:cast a spell|sing a song)\.$`)
+	// Casting chatter the parser has no event for: interrupts and recovered
+	// concentration, songs cut off, crit heals, glowing clickies, and the
+	// bard blast emote. Without these they land in misc and drown it.
+	reSpellChatter = regexp.MustCompile(`^(?:.+'s casting is interrupted!` +
+		`|.+ regains concentration and continues casting\.` +
+		`|You regain your concentration and continue your casting\.` +
+		`|.+'s song ends abruptly\.|Your song ends abruptly\.` +
+		`|.+ performs? an exceptional heal! \(\d+\)` +
+		`|.+ begins to glow\.` +
+		`|.+ lets loose a piercing blast\.)$`)
 	reExp       = regexp.MustCompile(`^You gain(?:ed)? (?:raid |party |group )?experience`)
 	reCamp      = regexp.MustCompile(`^It will take (?:you )?about \d+ (?:more )?seconds to prepare your camp\.$`)
 	// A guild MOTD logs as "Name - text" with no prefix.
@@ -169,7 +179,7 @@ func classifyKind(msg string) string {
 	if reLoot.MatchString(msg) || reMoney.MatchString(msg) {
 		return KindLoot
 	}
-	if reOtherCast.MatchString(msg) {
+	if reOtherCast.MatchString(msg) || reSpellChatter.MatchString(msg) {
 		return KindSpells
 	}
 	if ev, ok := logparser.ClassifyMessage(msg); ok {
