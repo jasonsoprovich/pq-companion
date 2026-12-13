@@ -9,6 +9,18 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.6 — 2026-12-12
+
+Bard instruments now show their modifier, and the item search can find and rank them by it. Text-to-speech gets a Pronunciations list so voices say EQ names the way you want, and the Plane of Time B Shadow bosses show up on the NPC overlay again.
+
+### Highlights
+- **Instrument modifiers on items** — instruments and other bard gear show their modifier, e.g. **Stringed +240% (3.4x)**, on item pages, item hover cards and the Item Info overlay.
+- **Find gear by instrument mod** — a new **Instrument Mod** filter on the Items page (any instrument, or Wind, Stringed, Brass, Percussion, Singing, All Instruments) sorts results strongest first and shows each item's mod in the list. All Instruments items such as the bard epic appear under every type.
+- **Pronunciations for spoken alerts** — Settings → Audio → Pronunciations rewrites words before any alert is spoken, on every voice including Piper and Kokoro (e.g. "Vex Thal" → "Vecks Thall"). Whole words only, case doesn't matter, and a blank "Spoken as" skips the word. Test a line hears a whole sentence with your list applied, and Edit as text lets you paste or share a list as `text = spoken as` lines.
+
+### Fixes
+- **Plane of Time B Shadow bosses showed no NPC info** — when a raid has already killed a boss, the encounter respawns it as a loot-free "Shadow of …" copy, and the NPC overlay showed "No NPC database record". These now show the original boss's stats and abilities, and the Loot view says the Shadow drops nothing.
+
 ## v1.0.5 — 2026-12-10
 
 Back and forward now work like a browser: Alt+← / Alt+→ and your mouse's side buttons, and going back returns to the page the way you left it. Logs can also archive and trim themselves once EverQuest is closed, and a new Cure Alerts trigger pack tells you when a cure has fully landed.
