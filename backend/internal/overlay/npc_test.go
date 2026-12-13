@@ -1303,4 +1303,12 @@ func TestNPCTracker_PoTimeShadowResolvesToSpawnedType(t *testing.T) {
 	if st.NPCData.ID != 223084 {
 		t.Errorf("Picked npc_id %d, want 223084", st.NPCData.ID)
 	}
+	if !st.LootCleared {
+		t.Error("LootCleared = false, want true for a Shadow copy")
+	}
+
+	tr.SetPipeTarget("A Ferocious Warboar")
+	if st := tr.GetState(); st.LootCleared {
+		t.Error("LootCleared = true for the real boss, want false")
+	}
 }

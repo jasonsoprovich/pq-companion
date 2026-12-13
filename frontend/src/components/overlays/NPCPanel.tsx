@@ -564,6 +564,7 @@ function NPCDetails({
   charLevel,
   liveLevel,
   distance,
+  lootCleared,
 }: {
   npc: NPC
   abilities: SpecialAbility[]
@@ -571,6 +572,9 @@ function NPCDetails({
   sections: NPCOverlaySections
   view: View
   variantLabel?: string
+  // lootCleared: a script copy whose loot is cleared at spawn (see
+  // TargetState.loot_cleared). The Loot view shows a note, not this row's table.
+  lootCleared?: boolean
   onItemClick: (id: number) => void
   wishlistItemIds: Set<number>
   charLevel: number | null
@@ -744,7 +748,13 @@ function NPCDetails({
         </div>
       )}
       {view === 'loot' ? (
-        <LootSection npcId={npc.id} onItemClick={onItemClick} wishlistItemIds={wishlistItemIds} />
+        lootCleared ? (
+          <p className="px-1 py-1 text-xs" style={{ color: 'var(--color-muted-foreground)' }}>
+            Shadow copy: the encounter script clears its loot, so it drops nothing. Stats match the original.
+          </p>
+        ) : (
+          <LootSection npcId={npc.id} onItemClick={onItemClick} wishlistItemIds={wishlistItemIds} />
+        )
       ) : (
         <>
           {sectionOrder.map((id) => (
@@ -874,6 +884,7 @@ export function NPCCard({
             charLevel={charLevel}
             liveLevel={state.live_level}
             distance={distance}
+            lootCleared={state.loot_cleared}
           />
           {otherVariants.length > 0 && (
             <OtherVariants

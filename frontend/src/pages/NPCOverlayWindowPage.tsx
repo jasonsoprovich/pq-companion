@@ -426,6 +426,7 @@ function StatsBody({
   charLevel,
   liveLevel,
   distance,
+  lootCleared,
 }: {
   npc: NPC
   abilities: SpecialAbility[]
@@ -434,6 +435,9 @@ function StatsBody({
   view: View
   wishlistItemIds: Set<number>
   variantLabel?: string
+  // lootCleared: a script copy whose loot is cleared at spawn (see
+  // TargetState.loot_cleared). The Loot view shows a note, not this row's table.
+  lootCleared?: boolean
   onItemClick?: (itemId: number) => void
   onSpellClick?: (spellId: number) => void
   charLevel: number | null
@@ -595,7 +599,13 @@ function StatsBody({
         </div>
       )}
       {view === 'loot' ? (
-        <LootContent npcId={npc.id} wishlistItemIds={wishlistItemIds} onItemClick={onItemClick} />
+        lootCleared ? (
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', margin: 0, padding: '4px 2px' }}>
+            Shadow copy: the encounter script clears its loot, so it drops nothing. Stats match the original.
+          </p>
+        ) : (
+          <LootContent npcId={npc.id} wishlistItemIds={wishlistItemIds} onItemClick={onItemClick} />
+        )
       ) : (
         <>
           {sectionOrder.map((id) => (
@@ -730,6 +740,7 @@ export function NPCContent({
             charLevel={charLevel}
             liveLevel={state.live_level}
             distance={distance}
+            lootCleared={state.loot_cleared}
           />
         )
       ) : view === 'loot' ? (

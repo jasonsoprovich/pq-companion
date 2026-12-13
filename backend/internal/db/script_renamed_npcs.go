@@ -1,5 +1,7 @@
 package db
 
+import "strings"
+
 // ScriptRenamedNPCs maps names that exist only at runtime to the npc_types
 // row the server actually spawned. A quest script can pass a name override
 // to eq.spawn2, so the mob carries that name in game while npc_types still
@@ -47,4 +49,12 @@ var ScriptRenamedNPCs = map[string]map[string][]int{
 		"Shadow_of_the_Avatar":            {223134},
 		"Shadow_of_the_Guardian":          {223133},
 	},
+}
+
+// IsLootClearedScriptCopy reports whether displayName (spaces or
+// underscores) in zoneShort is one of the ScriptRenamedNPCs copies, all of
+// which have their loot cleared at spawn.
+func IsLootClearedScriptCopy(zoneShort, displayName string) bool {
+	_, ok := ScriptRenamedNPCs[zoneShort][strings.ReplaceAll(displayName, " ", "_")]
+	return ok
 }

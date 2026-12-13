@@ -160,6 +160,11 @@ type TargetState struct {
 	// lookup strips the suffix so loot/stats still resolve, but the frontend
 	// pins the HP bar to 0% regardless of what the pipe reports.
 	IsCorpse bool `json:"is_corpse,omitempty"`
+	// LootCleared is true when the target is a quest-script copy renamed at
+	// spawn whose loot the script clears (db.ScriptRenamedNPCs, e.g. Plane
+	// of Time B's "Shadow of ..." bosses). NPCData is the original's row, so
+	// the frontend shows "drops no loot" instead of that row's loot table.
+	LootCleared bool `json:"loot_cleared,omitempty"`
 	// LiveLevel / LiveClass / TargetType are the live spawn's actual level,
 	// class and entity type as the client reports them (Zeal target
 	// descriptors, PR #239). Nil on Zeal builds without them — the frontend
@@ -969,7 +974,12 @@ func (t *NPCTracker) SetPipePetOwner(owner string) {
 func (t *NPCTracker) GetState() TargetState {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	return t.st
+	st := t.st
+	if st.HasTarget && st.NPCData != nil {
+		name, _ := stripCorpseSuffix(st.TargetName)
+		st.LootCleared = db.IsLootClearedScriptCopy(t.pipeZoneShort, name)
+	}
+	return st
 }
 
 // PreviewState builds a TargetState for an arbitrary NPC id, shaped like a

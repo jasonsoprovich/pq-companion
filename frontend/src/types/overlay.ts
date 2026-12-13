@@ -132,6 +132,10 @@ export interface TargetState {
   // strips the suffix to find the underlying NPC, but the HP bar should pin
   // to 0% regardless of what Zeal reports.
   is_corpse?: boolean
+  // loot_cleared is true for a quest-script copy renamed at spawn whose loot
+  // the script clears (Plane of Time B "Shadow of ..." bosses). npc_data is
+  // the original boss, so its loot table doesn't apply.
+  loot_cleared?: boolean
   // live_level / live_class / target_type are what the client reports for the
   // live spawn (Zeal target descriptors). Absent on Zeal builds without them —
   // fall back to npc_data's level range and class then. target_type: 0 PC,
