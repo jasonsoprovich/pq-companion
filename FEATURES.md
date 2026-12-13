@@ -2543,6 +2543,24 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.7 — Portable mode, whose-lines chat filters, faster log reads
+
+- **Portable mode** — a `portable`/`portable.txt` marker next to the exe (or
+  Settings → Advanced → Portable mode, zip copies only) keeps all state in
+  `<exe dir>\data`, Electron userData included. First launch offers to copy
+  the existing profile in (staged, promoted on relaunch). Sound paths under a
+  moved home are relocated at startup. The shipped zip has no marker, and the
+  marker is ignored in installer copies.
+- **Installed vs portable** help article with a trade-off table.
+- **Chat Windows: whose lines** — combat, spell and pet-chatter sources can
+  keep yours, your pet's and others' separately.
+- **Faster log pipeline** — 100ms log polling, immediate chat window flushes,
+  `synchronous=NORMAL` on WAL user databases.
+- **Item Info usability colors** — Classes/Races lines green or red for the
+  current character.
+- **Fixes** — other players' casting chatter filed under Spells, not Misc;
+  unaligned centre-stack trigger alerts are centred again.
+
 ## v1.0.6 — Instrument mods, TTS pronunciations, PoTime B Shadows
 
 - **Instrument modifiers** — items expose `bard_type`/`bard_value`; item

@@ -55,6 +55,7 @@ Join the community on [Discord](https://discord.gg/Srj4FXcRaz) for help, feedbac
 - **Blocked Buffs** — A Characters page for the `#blockbuff` list: keep the buffs you want refused, see which are actually applied from the server's replies in your log, and copy the exact commands that bring the server in line.
 - **Backup & Restore** — Snapshot and restore all your EQ `.ini` config files with one click. Each character's settings files (spellsets, bandolier, hotkeys and macros, UI layout, bazaar) and the shared client `.ini` files keep their last 30 versions, each viewable and restorable on its own.
 - **App Backup & Restore** — Export your full app state (settings, triggers, trigger packs) as a single bundle and restore it on another machine or after a reinstall.
+- **Portable Mode** — The zip download can keep every setting and all data in one folder next to the app, so moving to a new PC is just copying the folder.
 - **Overlays Hub** — Every overlay in one place: a Library of overlay cards with their settings, named layouts that can switch in when a linked character logs in, global hotkeys, and Hide All. Stack overlays as tabs in one window by dragging one onto another, place them on a to-scale map of your monitors in the Arrange tab, and let them collapse to their title bar when idle. All overlays share one process, and hidden ones pause.
 - **Chat Windows** — Filtered chat overlays: choose the channels and lines to show, split them into tabs you build yourself (several channels per tab, any order, mute any tab), sort other log lines into System, Combat, Spells and Loot, give each tell conversation its own tab, and color your own lines. With Zeal, item links are clickable and open the item in the Item Info overlay. Lines can show abbreviated ("Name: message"), and a right-click copies "/tell Name".
 - **Custom Overlays** — Build your own overlay from fields, tables, feeds, counters and countdowns driven by log lines, with templates (including a DKP bid tracker), a live preview and test lines. Share one as JSON.
@@ -72,6 +73,7 @@ Join the community on [Discord](https://discord.gg/Srj4FXcRaz) for help, feedbac
 
 1. Go to the [Releases page](../../releases) and download the latest installer:
    - **Windows** — `PQ-Companion-Setup-x.x.x.exe` (NSIS installer)
+   - **Portable** — `PQ-Companion-Setup-x.x.x.zip`: unzip and run, and optionally keep all data in its own folder (see "Installed vs portable" in the app's Help).
 
 2. Run the installer and launch **PQ Companion**.
 
@@ -108,7 +110,7 @@ The app connects to your live EQ log file. As you play, overlays update in real 
 
 ## Auto-Updates
 
-PQ Companion updates itself automatically. When a new version is available it downloads in the background and prompts you to restart. No action needed other than approving the restart.
+PQ Companion updates itself automatically. When a new version is available it downloads in the background and prompts you to restart. No action needed other than approving the restart. The portable zip doesn't update itself: it shows a download link, and you extract the new zip over the folder.
 
 ---
 
