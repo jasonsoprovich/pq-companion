@@ -6,6 +6,7 @@ import type { OverlayProcessMode, PerfStatus } from '../types/electron'
 import BackfillPanel from '../components/settings/BackfillPanel'
 import SidebarNavSettings from '../components/settings/SidebarNavSettings'
 import FeatureHealthSection from '../components/settings/FeatureHealthSection'
+import PortableModeSection from '../components/settings/PortableModeSection'
 import { TtsVoiceDefault } from '../components/settings/AlertDefaultsSettings'
 import PiperTtsSettings from '../components/settings/PiperTtsSettings'
 import KokoroTtsSettings from '../components/settings/KokoroTtsSettings'
@@ -618,7 +619,7 @@ export default function SettingsPage(): React.ReactElement {
     // immediately if the backend fetch above fails.
     if (window.electron?.shell) {
       window.electron.shell.getConfigFolderPath().then(setConfigFolder).catch(() => null)
-      window.electron.shell.isPortable?.().then(setPortable).catch(() => null)
+      window.electron.portable?.status().then((st) => setPortable(st.mode === 'portable')).catch(() => null)
     }
 
     getServerInfo().then(setServerInfo).catch(() => null)
@@ -1239,6 +1240,7 @@ export default function SettingsPage(): React.ReactElement {
           onSave={handleSave}
           saving={saveState === 'saving'}
         />
+        <PortableModeSection />
         <DiagnosticsSection
           debugLogging={config?.preferences?.debug_logging ?? false}
           onToggleDebugLogging={() => {

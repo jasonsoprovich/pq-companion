@@ -18,6 +18,8 @@ Each EQ settings file keeps its own last 30 versions: per character, spellsets, 
 
 Exports your entire PQ Companion state — settings, triggers, character data, EQ config snapshots — into a single `.pqcb` bundle. Drop the bundle on another machine, import, and you're exactly where you left off. The panel is always visible under **Settings → Backup & Restore** so it's there when you need to move to a new PC. It carries your blocked buffs, snapshots and file history too.
 
+If you'd rather keep everything in one folder you can simply copy, see [Installed vs portable](help:installed-vs-portable).
+
 The bundle carries a manifest with a version and schema check; a forward-incompatible bundle is refused at import instead of silently corrupting the destination. On import, the existing data is renamed in place rather than deleted — if anything goes wrong you have a clean rollback path.
 
 ### Snapshots

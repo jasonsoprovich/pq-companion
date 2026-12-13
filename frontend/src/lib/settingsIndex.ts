@@ -150,6 +150,14 @@ const SETTINGS_TAB_ENTRIES: SettingEntry[] = [
     anchor: 'network',
   },
   {
+    id: 'portable',
+    label: 'Portable mode',
+    where: 'Settings › Advanced',
+    keywords: ['portable', 'usb', 'one folder', 'move pc', 'new computer', 'zip', 'data folder'],
+    to: settings('advanced', 'portable'),
+    anchor: 'portable',
+  },
+  {
     id: 'diagnostics',
     label: 'Diagnostics',
     where: 'Settings › Advanced',

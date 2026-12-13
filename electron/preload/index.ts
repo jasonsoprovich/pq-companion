@@ -30,6 +30,11 @@ type ProcessRow = {
 
 // Expose a safe, typed API to the renderer — no direct Node/Electron access
 contextBridge.exposeInMainWorld('electron', {
+  portable: {
+    status: (): Promise<{ mode: string; dataPath: string; appFolder: string }> =>
+      ipcRenderer.invoke('portable:status'),
+    enable: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('portable:enable'),
+  },
   app: {
     getVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
     relaunch: (): Promise<void> => ipcRenderer.invoke('app:relaunch'),
@@ -420,7 +425,6 @@ contextBridge.exposeInMainWorld('electron', {
     openLogsFolder: (): Promise<string> => ipcRenderer.invoke('shell:open-logs-folder'),
     openBackupsFolder: (): Promise<string> => ipcRenderer.invoke('shell:open-backups-folder'),
     getConfigFolderPath: (): Promise<string> => ipcRenderer.invoke('config:folder-path'),
-    isPortable: (): Promise<boolean> => ipcRenderer.invoke('config:is-portable'),
   },
   // System clipboard through main, which works from an overlay that doesn't
   // have focus (navigator.clipboard needs a focused document).

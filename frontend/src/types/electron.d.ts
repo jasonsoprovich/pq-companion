@@ -135,7 +135,22 @@ export interface ArrangeState {
   windows: ArrangeWindow[]
 }
 
+// 'portable': data lives in <app folder>\data. 'available': an unzipped copy
+// that can switch. 'installed': the installer's copy, which can't.
+// 'unsupported': dev builds and non-Windows.
+export type PortableMode = 'portable' | 'available' | 'installed' | 'unsupported'
+
+export interface PortableStatus {
+  mode: PortableMode
+  dataPath: string
+  appFolder: string
+}
+
 export interface ElectronAPI {
+  portable?: {
+    status: () => Promise<PortableStatus>
+    enable: () => Promise<{ ok: boolean; error?: string }>
+  }
   app: {
     getVersion: () => Promise<string>
     relaunch: () => Promise<void>
@@ -343,7 +358,6 @@ export interface ElectronAPI {
     openLogsFolder: () => Promise<string>
     openBackupsFolder: () => Promise<string>
     getConfigFolderPath: () => Promise<string>
-    isPortable?: () => Promise<boolean>
   }
   clipboard?: {
     writeText: (text: string) => Promise<void>

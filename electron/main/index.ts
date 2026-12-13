@@ -6,7 +6,7 @@ import { readFile, access, open as fsOpen } from 'fs/promises'
 import { constants as fsConstants } from 'fs'
 import { pathToFileURL } from 'url'
 import { autoUpdater } from 'electron-updater'
-import { appHome, isPortable } from './appHome'
+import { appHome, exeDir, isPortable } from './appHome'
 import { firstPortableSetup, promoteStagedImport } from './portableImport'
 import { appendLine, closeLogger, initLogger } from './logger'
 import { findOtherRunningCopies, otherCopyMessage } from './otherCopy'
@@ -5235,7 +5235,59 @@ ipcMain.handle('shell:open-config-folder', async () => {
 })
 
 ipcMain.handle('config:folder-path', () => appHome())
-ipcMain.handle('config:is-portable', () => isPortable())
+
+// ── IPC handlers — portable mode (see appHome.ts) ────────────────────────────
+// 'installed': managed by the installer, which can't be portable (every update
+// rewrites the install folder). 'available': an unzipped copy that could be.
+type PortableMode = 'portable' | 'available' | 'installed' | 'unsupported'
+
+function portableMode(): PortableMode {
+  if (isPortable()) return 'portable'
+  if (process.platform !== 'win32' || isDev) return 'unsupported'
+  return isManagedCopy() ? 'installed' : 'available'
+}
+
+ipcMain.handle('portable:status', () => ({
+  mode: portableMode(),
+  dataPath: appHome(),
+  appFolder: exeDir(),
+}))
+
+// Turns an unzipped copy portable: writes the marker next to the exe and
+// relaunches. The next launch moves to <exe dir>\data and asks whether to
+// copy the current settings in (portableImport.ts). Refuses before restarting
+// if the folder can't be written, since portable mode would fail there anyway.
+const PORTABLE_MARKER_TEXT =
+  'This file turns on PQ Companion portable mode: all settings and data are\r\n' +
+  'kept in the "data" folder next to PQ Companion.exe instead of your user\r\n' +
+  'profile. Copy this whole folder to move PQ Companion to another PC.\r\n\r\n' +
+  'To stop using portable mode, quit PQ Companion and delete this file.\r\n'
+
+ipcMain.handle('portable:enable', async (): Promise<{ ok: boolean; error?: string }> => {
+  if (portableMode() !== 'available') {
+    return { ok: false, error: 'Portable mode is only available in the zip download.' }
+  }
+  try {
+    const dir = exeDir()
+    const probe = join(dir, 'data', '.write-test')
+    mkdirSync(join(dir, 'data'), { recursive: true })
+    writeFileSync(probe, '')
+    unlinkSync(probe)
+    writeFileSync(join(dir, 'portable.txt'), PORTABLE_MARKER_TEXT, 'utf8')
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        `This folder can't be written to (${(err as Error).message}). ` +
+        'Move the PQ Companion folder somewhere you own, such as Documents, then try again.',
+    }
+  }
+  console.log('[main] portable mode enabled from Settings; relaunching')
+  await stopSidecar()
+  app.relaunch()
+  app.exit(0)
+  return { ok: true }
+})
 
 // Opens ~/.pq-companion/logs in the OS file manager so the user can attach
 // electron.log / server.log to a bug report without hunting through hidden
