@@ -12,7 +12,7 @@ import (
 // around. Personal fields (IDs and character filters) are left out.
 const (
 	ShareFormat  = "pq-companion-chat-windows"
-	ShareVersion = 1
+	ShareVersion = 2 // 2: DoT ticks have their own kind
 	maxShareSize = 1 << 20
 )
 
@@ -76,6 +76,9 @@ func ParseShare(data []byte) ([]WindowDef, error) {
 	out := make([]WindowDef, 0, len(s.Windows))
 	for i, def := range s.Windows {
 		def = shareDef(def)
+		if s.Version < 2 {
+			addDoTKind(&def)
+		}
 		v, err := Validate(def)
 		if err != nil {
 			return nil, fmt.Errorf("window %d (%s): %w", i+1, def.Name, err)

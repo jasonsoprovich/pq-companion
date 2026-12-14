@@ -13,16 +13,24 @@ import (
 const (
 	KindSystem = "system"
 	KindCombat = "combat"
+	// KindDoTs is your own DoT ticks ("a gnoll has taken 48 damage from
+	// your Asphyxiate."); the client logs nobody else's.
+	KindDoTs   = "dots"
 	KindSpells = "spells"
 	KindLoot   = "loot"
-	KindMisc   = "misc"
+	// KindZeal is Zeal's machine messages sent through raid or group say
+	// (nameplate tags, map markers), which Zeal itself can move to its own
+	// spam channel.
+	KindZeal = "zeal"
+	KindMisc = "misc"
 )
 
 // Kinds lists every kind in display order.
-var Kinds = []string{KindSystem, KindCombat, KindSpells, KindLoot, KindMisc}
+var Kinds = []string{KindSystem, KindCombat, KindDoTs, KindSpells, KindLoot, KindZeal, KindMisc}
 
 var knownKinds = map[string]bool{
-	KindSystem: true, KindCombat: true, KindSpells: true, KindLoot: true, KindMisc: true,
+	KindSystem: true, KindCombat: true, KindDoTs: true, KindSpells: true,
+	KindLoot: true, KindZeal: true, KindMisc: true,
 }
 
 // Whose a combat, spell or pet-chatter line is (Line.Who), for
@@ -174,10 +182,24 @@ type kindClassifier struct {
 	// petName gives the active character's pet name ("" = none). nil = no
 	// pet is ever known.
 	petName func() string
+	// dots holds the spells each character's DoT ticks have named
+	// (character + "\x00" + lowercased spell), so the spell's "has worn
+	// off" line files with the ticks.
+	dots map[string]bool
+	// conOf gives a considered NPC's con color (ConGreen, …; "" = can't
+	// tell). nil = never colored.
+	conOf func(npc string) string
+}
+
+// lineClass is how a non-chat line was classified.
+type lineClass struct {
+	kind, who string
+	con       string // a /con line's con color, when known
 }
 
 func newKindClassifier() *kindClassifier {
-	return &kindClassifier{motdAt: map[string]int64{}, cast: map[string]lastCast{}}
+	return &kindClassifier{motdAt: map[string]int64{}, cast: map[string]lastCast{},
+		dots: map[string]bool{}}
 }
 
 // reset forgets the MOTD and last-cast state (replay start/stop, character
@@ -186,6 +208,7 @@ func (k *kindClassifier) reset() {
 	k.mu.Lock()
 	k.motdAt = map[string]int64{}
 	k.cast = map[string]lastCast{}
+	k.dots = map[string]bool{}
 	k.mu.Unlock()
 }
 
@@ -199,12 +222,36 @@ func (k *kindClassifier) setPetName(fn func() string) {
 // pet chatter, whose it is. A nil classifier skips the guild MOTD guess and
 // knows no casts or pet.
 func (k *kindClassifier) classify(tsMs int64, character, msg string) (kind, who string) {
+	c := k.classifyLine(tsMs, character, msg)
+	return c.kind, c.who
+}
+
+func (k *kindClassifier) setConOf(fn func(npc string) string) {
+	k.mu.Lock()
+	k.conOf = fn
+	k.mu.Unlock()
+}
+
+// classifyLine is classify plus a /con line's con color.
+func (k *kindClassifier) classifyLine(tsMs int64, character, msg string) lineClass {
 	kind, ev := classifyKindEvent(msg)
 	if k == nil {
-		return kind, whoOf(kind, msg, ev, "", false)
+		return lineClass{kind: kind, who: whoOf(kind, msg, ev, "", false)}
 	}
 	char := strings.ToLower(character)
 	k.mu.Lock()
+	if ev != nil {
+		switch d := ev.Data.(type) {
+		case logparser.CombatHitData:
+			if kind == KindDoTs {
+				k.dots[char+"\x00"+strings.ToLower(d.SpellName)] = true
+			}
+		case logparser.SpellFadeData:
+			if k.dots[char+"\x00"+strings.ToLower(d.SpellName)] {
+				kind = KindDoTs
+			}
+		}
+	}
 	at, pending := k.motdAt[char]
 	delete(k.motdAt, char)
 	if strings.HasPrefix(msg, motdPrefix) {
@@ -220,16 +267,22 @@ func (k *kindClassifier) classify(tsMs int64, character, msg string) (kind, who 
 		lc, ok := k.cast[char]
 		mine = ok && tsMs >= lc.at && tsMs-lc.at <= myCastLandWindowMs && landedIs(ev, lc.spell)
 	}
-	petName := k.petName
+	petName, conOf := k.petName, k.conOf
 	k.mu.Unlock()
 	if pending && tsMs-at <= guildMOTDWindowMs && tsMs >= at && reGuildMOTD.MatchString(msg) {
-		return KindSystem, ""
+		return lineClass{kind: KindSystem}
 	}
 	pet := ""
 	if petName != nil {
 		pet = petName()
 	}
-	return kind, whoOf(kind, msg, ev, pet, mine)
+	c := lineClass{kind: kind, who: whoOf(kind, msg, ev, pet, mine)}
+	if ev != nil && ev.Type == logparser.EventConsidered && conOf != nil {
+		if d, ok := ev.Data.(logparser.ConsideredData); ok {
+			c.con = conOf(d.TargetName)
+		}
+	}
+	return c
 }
 
 // landedIs reports whether a spell-landed event could be spell (lowercased).
@@ -257,6 +310,9 @@ func whoOf(kind, msg string, ev *logparser.LogEvent, pet string, mine bool) stri
 			return WhoPet
 		}
 		return WhoOthers
+	}
+	if kind == KindDoTs {
+		return WhoYou
 	}
 	if kind != KindCombat && kind != KindSpells {
 		return ""
@@ -324,8 +380,14 @@ func classifyKindEvent(msg string) (string, *logparser.LogEvent) {
 		return KindSpells, nil
 	}
 	if ev, ok := logparser.ClassifyMessage(msg); ok {
+		if d, ok := ev.Data.(logparser.CombatHitData); ok && d.Skill == "dot" {
+			return KindDoTs, &ev
+		}
 		if kind, ok := eventKinds[ev.Type]; ok {
 			return kind, &ev
+		}
+		if ev.Type == logparser.EventConsidered {
+			return KindMisc, &ev
 		}
 	}
 	return KindMisc, nil

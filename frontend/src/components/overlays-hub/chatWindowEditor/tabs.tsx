@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import type {
+  ChatConStyle,
   ChatMatchMode,
   ChatRule,
   ChatSimpleKind,
@@ -31,6 +32,8 @@ import {
   CHAT_CHANNELS,
   DEFAULT_CHANNEL_COLORS,
   CHAT_FONT_PX_CHOICES,
+  CON_STYLES,
+  conStyle,
   DEFAULT_SELF_COLOR,
   SELF_COLOR_NONE,
   fontPx,
@@ -580,6 +583,24 @@ export function AppearanceTab({
           <TabsEditor draft={draft} setDraft={setDraft} namedChannels={namedChannels} lines={lines} focus={focusTabs} />
         )}
       </Box>
+      {otherKindsOf(draft).includes('misc') && (
+        <Box>
+          <Row label="/con lines">
+            <Select
+              value={conStyle(draft)}
+              onChange={(v) => setA({ con_style: v === 'level' ? undefined : (v as ChatConStyle) })}
+              options={CON_STYLES.map((c) => ({ value: c.style, label: c.label }))}
+              ariaLabel="/con line colors"
+            />
+          </Row>
+          <Hint>
+            {CON_STYLES.find((c) => c.style === conStyle(draft))!.hint}. The game colors /con by
+            level only (red, yellow, white, dark blue, light blue, green); the faction wording never
+            changes it. The level comes from your Zeal target, or the database when the NPC always
+            spawns at one level; when neither is known the level part stays in the Misc color.
+          </Hint>
+        </Box>
+      )}
       <Box>
         <span className="text-xs font-semibold" style={{ color: 'var(--color-foreground)' }}>Channel colors</span>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">

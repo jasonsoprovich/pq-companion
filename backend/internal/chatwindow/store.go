@@ -45,7 +45,63 @@ func (s *Store) migrate() error {
 		sort_order INTEGER NOT NULL DEFAULT 0,
 		def        TEXT    NOT NULL
 	)`)
-	return err
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`CREATE TABLE IF NOT EXISTS chat_window_upgrades (
+		name TEXT PRIMARY KEY
+	)`)
+	if err != nil {
+		return err
+	}
+	return s.upgradeOnce("dots_kind", addDoTKind)
+}
+
+// upgradeOnce runs fn over every stored definition, the first time only:
+// after that the definitions are the user's to change.
+func (s *Store) upgradeOnce(name string, fn func(*WindowDef) bool) error {
+	var done int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM chat_window_upgrades WHERE name = ?`, name).Scan(&done)
+	if err != nil || done > 0 {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.Query(`SELECT id, def FROM chat_windows`)
+	if err != nil {
+		return err
+	}
+	updates := map[string]string{}
+	for rows.Next() {
+		var id, defJSON string
+		if err := rows.Scan(&id, &defJSON); err != nil {
+			rows.Close()
+			return err
+		}
+		var def WindowDef
+		if json.Unmarshal([]byte(defJSON), &def) != nil || !fn(&def) {
+			continue
+		}
+		if b, err := json.Marshal(def); err == nil {
+			updates[id] = string(b)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for id, defJSON := range updates {
+		if _, err := tx.Exec(`UPDATE chat_windows SET def = ? WHERE id = ?`, defJSON, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO chat_window_upgrades (name) VALUES (?)`, name); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Load returns every stored definition in display order. A row whose JSON no

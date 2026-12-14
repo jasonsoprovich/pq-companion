@@ -26,6 +26,7 @@ func TestClassifyKind(t *testing.T) {
 		{"You slash a gnoll for 150 points of damage.", KindCombat},
 		{"A gnoll hits YOU for 20 points of damage.", KindCombat},
 		{"You try to slash a gnoll, but miss!", KindCombat},
+		{"Pli Thall Xakra has taken 48 damage from your Asphyxiate.", KindDoTs},
 		{"You begin casting Mesmerization.", KindSpells},
 		{"Your Mesmerization spell has worn off.", KindSpells},
 		{"Your target resisted the Mesmerization spell.", KindSpells},
@@ -317,6 +318,7 @@ func TestWhoOf(t *testing.T) {
 		{"Sandrian's casting is interrupted!", WhoOthers},
 		{"You regain your concentration and continue your casting.", WhoYou},
 		{"You begin casting Mesmerization.", WhoYou},
+		{"a gnoll has taken 48 damage from your Asphyxiate.", WhoYou},
 		{"--Darkclaw has looted a Diamond.--", ""},
 		{"You have entered Plane of Tranquility.", ""},
 	}

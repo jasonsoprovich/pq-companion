@@ -20,9 +20,24 @@ func lineFromLog(ts time.Time, msg, self string, kc *kindClassifier) Line {
 	}
 	l := Line{TS: ts.UnixMilli(), Character: self, Channel: ChannelOther, Text: msg}
 	if kc != nil {
-		l.Kind, l.Who = kc.classify(l.TS, self, msg)
+		c := kc.classifyLine(l.TS, self, msg)
+		l.Kind, l.Who, l.Con = c.kind, c.who, c.con
 	}
 	return l
+}
+
+// Zeal's machine messages: nameplate tags ("ZEALTAG | SLOW | a gnoll |
+// 123", or the newer "ZT | …") and map markers ("ZEAL_MAP: /map marker
+// …"), sent through raid or group say for other Zeal clients to read.
+var zealSpamPrefixes = []string{"ZEALTAG | ", "ZT | ", "ZEAL_MAP: "}
+
+func isZealSpam(message string) bool {
+	for _, p := range zealSpamPrefixes {
+		if strings.HasPrefix(message, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // lineFromHistory rebuilds a Line from a chat history row (whose ts is in
@@ -36,6 +51,8 @@ func lineFromHistory(m chat.Message) Line {
 	return chatLine(m.TS*1000, m.Character, m.Channel, m.Direction, speaker, m.Peer, m.Message)
 }
 
+// chatLine builds a chat line, or a KindZeal other line when the message is
+// Zeal's (so tag spam leaves raid say however the line arrived).
 func chatLine(tsMs int64, character, channel, direction, speaker, peer, message string) Line {
 	l := Line{
 		TS:        tsMs,
@@ -49,6 +66,9 @@ func chatLine(tsMs int64, character, channel, direction, speaker, peer, message 
 		l.Peer = peer
 	}
 	l.Text = chatText(l)
+	if isZealSpam(message) {
+		return Line{TS: tsMs, Character: character, Channel: ChannelOther, Kind: KindZeal, Text: l.Text}
+	}
 	return l
 }
 

@@ -85,6 +85,13 @@ const (
 // SelfColorNone turns off the separate color for your own lines.
 const SelfColorNone = "none"
 
+// Appearance.ConStyle values; "" colors a /con line by level, like the game.
+const (
+	ConStyleWord  = "word"  // and the faction word by standing
+	ConStyleSplit = "split" // the faction half by standing, the rest by level
+	ConStyleOff   = "off"   // no con coloring
+)
+
 // Sources picks which log lines a window considers at all.
 type Sources struct {
 	// Channels are chat channel keys (ChannelGuild, …, or a named channel).
@@ -150,6 +157,9 @@ type Appearance struct {
 	// plain text. When every enabled window has them off, pairing is
 	// skipped entirely (no hold).
 	NoItemLinks bool `json:"no_item_links,omitempty"`
+	// ConStyle is how /con lines are colored: "" (by level, like the game),
+	// ConStyleWord, ConStyleSplit or ConStyleOff. Display only.
+	ConStyle string `json:"con_style,omitempty"`
 	// Layout is LayoutCombined ("" means the same) or LayoutTabs.
 	Layout string `json:"layout,omitempty"`
 	// TellTabs gives each tell conversation its own tab (tabs layout only),
@@ -216,6 +226,9 @@ type Line struct {
 	Text    string `json:"text"`
 	// Color is the highlight color from the keep rule that kept it.
 	Color string `json:"color,omitempty"`
+	// Con is a /con line's con color (ConGreen, …), when the NPC's level
+	// is known.
+	Con string `json:"con,omitempty"`
 	// Links are item links from Zeal's pipe chat. Start is a UTF-16 offset
 	// into Message for chat lines, into Text otherwise.
 	Links []chatlink.Link `json:"links,omitempty"`

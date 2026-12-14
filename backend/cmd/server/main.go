@@ -1903,6 +1903,13 @@ func main() {
 		short string
 	}
 	var curPipeZone atomic.Value // liveZone
+	// The live NPC target, for coloring /con lines in chat windows.
+	type conTarget struct {
+		name  string
+		level int
+		at    time.Time
+	}
+	var pipeConTarget atomic.Value // conTarget
 	liveZoneFn := func() (int, string) {
 		if z, ok := curPipeZone.Load().(liveZone); ok {
 			return z.id, z.short
@@ -1990,6 +1997,25 @@ func main() {
 	chatWindows := chatwindow.NewEngine(chatWindowStore, hub, chatHistory, activeChar)
 	// Tells your pet's combat and chatter from everyone else's pets.
 	chatWindows.SetPetName(petTracker.PetName)
+	// /con lines are colored by level, like the game: the NPC's level comes
+	// from Zeal when it's the live target, else from quarm.db when every
+	// spawn of that name is one level.
+	chatWindows.SetConLevels(func(npc string) (int, int, bool) {
+		name := activeChar()
+		if name == "" {
+			return 0, 0, false
+		}
+		c, ok, err := charStore.GetByName(name)
+		if err != nil || !ok || c.Level <= 0 {
+			return 0, 0, false
+		}
+		if t, ok := pipeConTarget.Load().(conTarget); ok && t.level > 0 &&
+			time.Since(t.at) < 10*time.Second && strings.EqualFold(t.name, npc) {
+			return c.Level, t.level, true
+		}
+		lvl, ok := database.NPCFixedLevel(npc)
+		return c.Level, lvl, ok
+	})
 	chatWindows.SetNameSource(func(name string) bool {
 		if snap, ok := rosterKeeper.Get(); ok {
 			for _, m := range snap.Members {
@@ -2160,6 +2186,12 @@ func main() {
 			// charmed) has its resolution cached under target_id == pet_id.
 			petTracker.SetPipePetID(p.PetID)
 			petTracker.SetPipeTargetSnapshot(p.TargetID, p.TargetDescriptors())
+			if td := p.TargetDescriptors(); td != nil && td.Type == zealpipe.TargetTypeNPC {
+				pipeConTarget.Store(conTarget{
+					name: zealpipe.CleanTargetName(td.Name), level: td.Level, at: time.Now()})
+			} else {
+				pipeConTarget.Store(conTarget{})
+			}
 			// Also feed the spell-timer engine: it snapshots this alongside
 			// the active character's own spell casts so a trigger-driven
 			// detrimental (e.g. the Slows pack) landing on a mob can be keyed

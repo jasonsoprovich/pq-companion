@@ -13,7 +13,7 @@ export interface ChatSources {
   other_who?: ChatLineWho[]
 }
 
-export type ChatLineKind = 'system' | 'combat' | 'spells' | 'loot' | 'misc'
+export type ChatLineKind = 'system' | 'combat' | 'dots' | 'spells' | 'loot' | 'zeal' | 'misc'
 
 // Whose a combat, spell or pet-chatter line is.
 export type ChatLineWho = 'you' | 'pet' | 'others'
@@ -64,7 +64,15 @@ export interface ChatAppearance {
   copy_link_on_click?: boolean
   // Item links off: item names show as plain text.
   no_item_links?: boolean
+  // How /con lines are colored; omitted = by level, like the game.
+  con_style?: ChatConStyle
 }
+
+// 'word' also colors the faction word by standing, 'split' the whole
+// faction half; 'off' leaves /con lines in the Misc color.
+export type ChatConStyle = 'level' | 'word' | 'split' | 'off'
+
+export type ChatConColor = 'green' | 'lightblue' | 'blue' | 'white' | 'yellow' | 'red'
 
 export type ChatLayout = 'combined' | 'tabs'
 
@@ -95,6 +103,8 @@ export interface ChatLine {
   message?: string
   text: string
   color?: string
+  // A /con line's con color, when the NPC's level is known.
+  con?: ChatConColor
   // Item links from Zeal's pipe chat. start is a UTF-16 offset into message
   // for chat lines, into text for other lines.
   links?: ChatItemLink[]

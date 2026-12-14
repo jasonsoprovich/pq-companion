@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatLine, ChatWindowDef } from '../types/chatWindow'
-import { channelColor, displayText, lineColor, lineSegments, replyName, otherKindsOf, presetDef, trimBuckets } from './chatWindow'
+import { channelColor, displayText, lineColor, lineSegments, replyName, otherKindsOf, OTHER_KINDS, presetDef, trimBuckets } from './chatWindow'
 
 function def(patch: Partial<ChatWindowDef['appearance']> = {}, sources: Partial<ChatWindowDef['sources']> = {}): ChatWindowDef {
   const d = presetDef('blank')
@@ -45,7 +45,7 @@ describe('category colors', () => {
 describe('otherKindsOf', () => {
   it('is empty without other lines, every kind when unlimited', () => {
     expect(otherKindsOf(def())).toEqual([])
-    expect(otherKindsOf(def({}, { other: true }))).toHaveLength(5)
+    expect(otherKindsOf(def({}, { other: true }))).toHaveLength(OTHER_KINDS.length)
     expect(otherKindsOf(def({}, { other: true, other_kinds: ['loot', 'system'] }))).toEqual(['system', 'loot'])
   })
 })

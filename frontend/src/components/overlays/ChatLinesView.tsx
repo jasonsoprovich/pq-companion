@@ -127,6 +127,8 @@ export default function ChatLinesView({
               >
                 {s.text}
               </span>
+            ) : s.color ? (
+              <span key={i} style={{ color: s.color }}>{s.text}</span>
             ) : (
               <React.Fragment key={i}>{s.text}</React.Fragment>
             ),

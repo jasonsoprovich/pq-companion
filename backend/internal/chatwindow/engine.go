@@ -842,3 +842,15 @@ func (e *Engine) TestLines(def WindowDef, lines []string, character string) Test
 func (e *Engine) SetPetName(fn func() string) {
 	e.kinds.setPetName(fn)
 }
+
+// SetConLevels gives the active character's level and a considered NPC's
+// level (ok false when either is unknown), for coloring /con lines.
+func (e *Engine) SetConLevels(fn func(npc string) (player, npcLevel int, ok bool)) {
+	e.kinds.setConOf(func(npc string) string {
+		p, n, ok := fn(npc)
+		if !ok || p <= 0 || n <= 0 {
+			return ""
+		}
+		return LevelCon(p, n)
+	})
+}

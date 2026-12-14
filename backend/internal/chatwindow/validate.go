@@ -131,6 +131,11 @@ func Validate(def WindowDef) (WindowDef, error) {
 	if a.Layout != LayoutTabs {
 		a.Layout = ""
 	}
+	switch a.ConStyle {
+	case ConStyleWord, ConStyleSplit, ConStyleOff:
+	default:
+		a.ConStyle = ""
+	}
 	if a.MaxTellTabs == 0 {
 		a.MaxTellTabs = DefaultMaxTellTabs
 	}

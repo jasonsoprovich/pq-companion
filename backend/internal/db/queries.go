@@ -890,6 +890,25 @@ func (db *DB) GetNPCIDByName(name string) (int, bool) {
 	return id, true
 }
 
+// NPCFixedLevel returns the level every npc_types row of an in-game NPC
+// display name (spaces, any case) spawns at, or false when there is no such
+// NPC or its rows span more than one level (a level range, or same-name NPCs
+// of different levels).
+func (db *DB) NPCFixedLevel(name string) (int, bool) {
+	underscored := strings.ReplaceAll(strings.TrimSpace(name), " ", "_")
+	if underscored == "" {
+		return 0, false
+	}
+	var lo, hi sql.NullInt64
+	if err := db.QueryRow(
+		"SELECT MIN(level), MAX(MAX(level, maxlevel)) FROM npc_types WHERE name = ? COLLATE NOCASE",
+		underscored,
+	).Scan(&lo, &hi); err != nil || !lo.Valid || lo.Int64 != hi.Int64 || lo.Int64 <= 0 {
+		return 0, false
+	}
+	return int(lo.Int64), true
+}
+
 // GetItemIDByName resolves an exact item name (any case) to its canonical item
 // id, best-effort. Item names are usually unique; when duplicates exist the
 // canonical (most-referenced) variant is returned so the link lands on the

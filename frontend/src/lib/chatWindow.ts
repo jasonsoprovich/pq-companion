@@ -4,9 +4,11 @@
  * the window key.
  */
 import type {
-  ChatItemLink, ChatLine, ChatLineKind, ChatLineWho, ChatRule, ChatWindow,
-  ChatWindowDef,
+  ChatConStyle, ChatItemLink, ChatLine, ChatLineKind, ChatLineWho, ChatRule,
+  ChatWindow, ChatWindowDef,
 } from '../types/chatWindow'
+import { CON_HEX } from './conColor'
+import { BUCKET_COLOR, type FactionBucket } from './factionBuckets'
 
 export const CHAT_WINDOW_COLOR = '#34d399'
 
@@ -36,8 +38,10 @@ export function isStandardChannel(key: string): boolean {
 export const OTHER_KINDS: { kind: ChatLineKind; label: string; hint: string }[] = [
   { kind: 'system', label: 'System', hint: 'Zoning, MOTDs, camping, experience' },
   { kind: 'combat', label: 'Combat', hint: 'Hits, misses, deaths' },
+  { kind: 'dots', label: 'Your DoTs', hint: 'Your own damage-over-time ticks' },
   { kind: 'spells', label: 'Spells', hint: 'Casts, landings, fades, heals' },
   { kind: 'loot', label: 'Loot', hint: 'Looting and coin' },
+  { kind: 'zeal', label: 'Zeal tags', hint: 'Zeal’s nameplate tag and map messages in raid and group say' },
   { kind: 'misc', label: 'Misc', hint: 'Everything else' },
 ]
 
@@ -130,6 +134,7 @@ export const DEFAULT_CHANNEL_COLORS: Record<string, string> = {
   other: '#a1a1aa',
   // Like EQ's MOTD yellow. Other kinds default to the Other gray.
   'other:system': '#facc15',
+  'other:dots': '#c084fc',
 }
 
 export function capitalize(s: string): string {
@@ -156,13 +161,68 @@ export function displayText(def: ChatWindowDef, l: ChatLine): string {
 export interface LineSegment {
   text: string
   link?: ChatItemLink
+  color?: string
+}
+
+// /con's faction half, split around the words that name the standing:
+// [before, words, after]. The level half follows " -- ".
+const CON_FACTION: { re: RegExp; bucket: FactionBucket }[] = [
+  { re: /^(.+? scowls at you, )(ready to attack)()/, bucket: 'scowling' },
+  { re: /^(.+? glares at you )(threateningly)()/, bucket: 'threatening' },
+  { re: /^(.+? glowers at you )(dubiously)()/, bucket: 'dubious' },
+  { re: /^(.+? looks your way )(apprehensively)()/, bucket: 'apprehensive' },
+  { re: /^(.+? regards you )(indifferently)()/, bucket: 'indifferent' },
+  { re: /^(.+? judges you )(amiably)()/, bucket: 'amiable' },
+  { re: /^(.+? )(kindly)( considers you)/, bucket: 'kindly' },
+  { re: /^(.+? looks upon you )(warmly)()/, bucket: 'warmly' },
+  { re: /^(.+? regards you )(as an ally)()/, bucket: 'ally' },
+]
+
+export const CON_STYLES: { style: ChatConStyle; label: string; hint: string }[] = [
+  { style: 'level', label: 'By level', hint: 'Like the game: the whole line in its con color' },
+  { style: 'word', label: 'Level + faction word', hint: 'Con color, with the standing word (“ready to attack”) in its faction color' },
+  { style: 'split', label: 'Faction, then level', hint: 'The faction half in its faction color, the rest in its con color' },
+  { style: 'off', label: 'Off', hint: 'The Misc color, like any other line' },
+]
+
+export function conStyle(def: ChatWindowDef): ChatConStyle {
+  return def.appearance.con_style ?? 'level'
+}
+
+// A /con line cut into colored parts for the word and split styles; null
+// when the line isn't a /con line or the style colors it whole.
+export function conSegments(def: ChatWindowDef, l: ChatLine): LineSegment[] | null {
+  const style = conStyle(def)
+  if (l.channel !== 'other' || l.color || (style !== 'word' && style !== 'split')) return null
+  for (const { re, bucket } of CON_FACTION) {
+    const m = re.exec(l.text)
+    if (!m) continue
+    const fc = BUCKET_COLOR[bucket]
+    const level = l.con ? CON_HEX[l.con] : undefined
+    const [, before, words, after] = m
+    const rest = l.text.slice(m[0].length)
+    if (style === 'word') {
+      return [
+        { text: before, color: level },
+        { text: words, color: fc },
+        { text: after + rest, color: level },
+      ]
+    }
+    const cut = rest.indexOf(' -- ')
+    const half = cut < 0 ? rest.length : cut
+    return [
+      { text: before + words + after + rest.slice(0, half), color: fc },
+      { text: rest.slice(half), color: level },
+    ]
+  }
+  return null
 }
 
 // The shown text (displayText) split around its item links. A link whose
 // offset doesn't land on its name is left as text, never a wrong link.
 export function lineSegments(def: ChatWindowDef, l: ChatLine): LineSegment[] {
   const shown = displayText(def, l)
-  if (!l.links?.length || def.appearance.no_item_links) return [{ text: shown }]
+  if (!l.links?.length || def.appearance.no_item_links) return conSegments(def, l) ?? [{ text: shown }]
   let base: number
   if (l.channel === 'other') {
     base = shown === l.text ? 0 : -1
@@ -249,6 +309,7 @@ export function selfColor(def: ChatWindowDef): string | null {
 // lines you sent, then the channel color.
 export function lineColor(def: ChatWindowDef, l: ChatLine): string {
   if (l.color) return l.color
+  if (l.con && conStyle(def) !== 'off') return CON_HEX[l.con]
   if (l.direction === 'out') {
     const own = selfColor(def)
     if (own) return own
@@ -350,7 +411,7 @@ export function presetDef(preset: ChatPreset): ChatWindowDef {
             },
             { id: 'guild', name: 'Guild', sources: ['guild'] },
             { id: 'channels', name: 'Channels', sources: [NAMED_WILDCARD] },
-            { id: 'combat', name: 'Combat', sources: ['other:combat', 'other:spells', 'other:misc'], quiet: true },
+            { id: 'combat', name: 'Combat', sources: ['other:combat', 'other:dots', 'other:spells', 'other:misc'], quiet: true },
           ],
         },
         max_lines: 500,
