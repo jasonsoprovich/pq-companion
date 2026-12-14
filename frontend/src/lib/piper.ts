@@ -48,6 +48,8 @@ export interface PiperStatus {
   model_config_found: boolean
   version?: string
   voice_name?: string
+  /** Voice needs Piper 1.5+ but the exe is the 2023 standalone. */
+  voice_incompatible?: boolean
   ready: boolean
   error?: string
   // "spawn" | "warm" — the currently configured synthesis mode.

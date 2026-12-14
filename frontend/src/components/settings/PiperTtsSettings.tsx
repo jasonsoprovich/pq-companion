@@ -19,6 +19,11 @@ import { playSoundForTest, stopTestPlayback, isTestPlaying } from '../../service
 const INSTALL_DOCS = 'https://github.com/OHF-Voice/piper1-gpl'
 const STANDALONE_RELEASE = 'https://github.com/rhasspy/piper/releases/tag/2023.11.14-2'
 const VOICE_CATALOG = 'https://huggingface.co/rhasspy/piper-voices/tree/main'
+// The piper-voices repo began retraining voices for Piper 1.5+ in Nov 2026;
+// those no longer load in the 2023 standalone exe. This is the last commit
+// before the retrain (mirrors pipertts.LegacyVoiceRevision in the backend).
+const VOICE_CATALOG_LEGACY =
+  'https://huggingface.co/rhasspy/piper-voices/tree/e7229f7d33a10e145e109b886d661984201ac3c4'
 
 const TEST_PHRASE = 'Piper text to speech is working.'
 
@@ -219,7 +224,10 @@ export default function PiperTtsSettings({
       <p className="mb-3 text-xs leading-relaxed" style={{ color: 'var(--color-muted-foreground)' }}>
         Piper is a free, high-quality neural voice that runs locally — a better
         alternative to the built-in robotic voices. You install it yourself; PQ
-        Companion bundles nothing.{' '}
+        Companion bundles nothing. Either install the maintained Python
+        version (<code className="font-mono">pip install piper-tts</code>, then
+        point below at the <code className="font-mono">piper.exe</code> it puts
+        in Python&apos;s <code className="font-mono">Scripts</code> folder —{' '}
         <a
           href={INSTALL_DOCS}
           target="_blank"
@@ -227,9 +235,19 @@ export default function PiperTtsSettings({
           className="inline-flex items-center gap-0.5 underline"
           style={{ color: 'var(--color-primary)' }}
         >
-          Install guide <ExternalLink size={10} />
-        </a>{' '}
-        (the{' '}
+          install guide <ExternalLink size={10} />
+        </a>
+        ) and grab a voice from the{' '}
+        <a
+          href={VOICE_CATALOG}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-0.5 underline"
+          style={{ color: 'var(--color-primary)' }}
+        >
+          voice catalog <ExternalLink size={10} />
+        </a>
+        , or use the older{' '}
         <a
           href={STANDALONE_RELEASE}
           target="_blank"
@@ -239,18 +257,19 @@ export default function PiperTtsSettings({
         >
           standalone exe <ExternalLink size={10} />
         </a>{' '}
-        needs no Python), then grab a voice from the{' '}
+        (no Python) with voices from the{' '}
         <a
-          href={VOICE_CATALOG}
+          href={VOICE_CATALOG_LEGACY}
           target="_blank"
           rel="noreferrer noopener"
           className="inline-flex items-center gap-0.5 underline"
           style={{ color: 'var(--color-primary)' }}
         >
-          voice catalog <ExternalLink size={10} />
+          older catalog <ExternalLink size={10} />
         </a>{' '}
-        (a <code className="font-mono">.onnx</code> plus its{' '}
-        <code className="font-mono">.onnx.json</code>). The Piper engine (GPL) and
+        — voices updated since November 2026 won&apos;t load in it. Either way
+        you need the <code className="font-mono">.onnx</code> plus its{' '}
+        <code className="font-mono">.onnx.json</code>. The Piper engine (GPL) and
         voice models (usually CC-BY) are separately licensed.
       </p>
 
@@ -277,12 +296,18 @@ export default function PiperTtsSettings({
             placeholder="C:\piper\en_US-amy-medium.onnx"
             onChange={(v) => stage({ piper_model_path: v })}
             onBrowse={browseModel}
-            ok={(status?.model_found ?? false) && (status?.model_config_found ?? false)}
+            ok={
+              (status?.model_found ?? false) &&
+              (status?.model_config_found ?? false) &&
+              !status?.voice_incompatible
+            }
             note={
               !status?.model_found
                 ? 'not found'
                 : !status?.model_config_found
                   ? '.onnx.json missing'
+                  : status?.voice_incompatible
+                    ? 'needs Piper 1.5+'
                   : status?.voice_name
                     ? status.voice_name
                     : 'found'

@@ -93,6 +93,7 @@ func (w *warmWorker) start() error {
 		return err
 	}
 	cmd := exec.Command(w.exePath, "-m", w.modelPath, "--output_dir", w.scratchDir)
+	cmd.Env = piperEnv()
 	return w.startWithCommand(cmd)
 }
 

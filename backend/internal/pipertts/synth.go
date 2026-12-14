@@ -112,6 +112,7 @@ func synthesizeToFile(ctx context.Context, cfg Config, text, outPath string) err
 		"-f", tmpPath,
 	)
 	cmd.Stdin = strings.NewReader(text)
+	cmd.Env = piperEnv()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
@@ -120,6 +121,9 @@ func synthesizeToFile(ctx context.Context, cfg Config, text, outPath string) err
 			return fmt.Errorf("piper timed out after %s", synthTimeout)
 		}
 		msg := strings.TrimSpace(stderr.String())
+		if friendly := friendlySynthError(msg); friendly != "" {
+			return fmt.Errorf("piper failed: %s", friendly)
+		}
 		if msg != "" {
 			if len(msg) > 200 {
 				msg = msg[:200]
@@ -146,6 +150,14 @@ func synthesizeToFile(ctx context.Context, cfg Config, text, outPath string) err
 	}
 	success = true
 	return nil
+}
+
+// piperEnv is the environment for a piper subprocess: the parent's, plus
+// PYTHONUTF8=1 so the pip-installed Python piper (piper1-gpl) decodes the
+// stdin text as UTF-8 on Windows instead of the console code page. The 2023
+// C++ standalone ignores it.
+func piperEnv() []string {
+	return append(os.Environ(), "PYTHONUTF8=1")
 }
 
 // validatePaths confirms the configured exe and model (plus its .onnx.json

@@ -34,6 +34,12 @@ type Status struct {
 	// derived from the model file name (e.g. "en_US-amy-medium").
 	VoiceName string `json:"voice_name,omitempty"`
 
+	// VoiceIncompatible is true when the voice config needs Piper 1.5+ (it
+	// uses multi-codepoint vowel-cluster phonemes) but the configured exe
+	// reports an older version — the 2023 standalone can't load it. See
+	// compat.go.
+	VoiceIncompatible bool `json:"voice_incompatible,omitempty"`
+
 	// Ready is true when the exe, model, and model config are all present, so a
 	// Piper voice can actually be synthesized.
 	Ready bool `json:"ready"`
@@ -57,6 +63,7 @@ func DetectStatus(ctx context.Context, cfg Config) Status {
 		ModelPath: strings.TrimSpace(cfg.ModelPath),
 		VoiceName: cfg.VoiceName(),
 	}
+	var configPath string
 
 	if st.ExePath != "" {
 		if info, err := os.Stat(st.ExePath); err == nil && info.Mode().IsRegular() {
@@ -73,9 +80,11 @@ func DetectStatus(ctx context.Context, cfg Config) Status {
 		// double the extension into "<voice>.onnx.onnx.json" and never match).
 		if info, err := os.Stat(st.ModelPath + ".json"); err == nil && info.Mode().IsRegular() {
 			st.ModelConfigFound = true
+			configPath = st.ModelPath + ".json"
 		} else if info, err := os.Stat(modelConfigPath(st.ModelPath)); err == nil && info.Mode().IsRegular() {
 			// Some voices ship "<voice>.json" instead of "<voice>.onnx.json".
 			st.ModelConfigFound = true
+			configPath = modelConfigPath(st.ModelPath)
 		}
 	}
 
@@ -83,7 +92,13 @@ func DetectStatus(ctx context.Context, cfg Config) Status {
 		st.Version = probeVersion(ctx, st.ExePath)
 	}
 
-	st.Ready = st.ExeFound && st.ModelFound && st.ModelConfigFound
+	if configPath != "" && isLegacyPiperVersion(st.Version) &&
+		voiceConfigNeedsClusters(configPath) {
+		st.VoiceIncompatible = true
+	}
+
+	st.Ready = st.ExeFound && st.ModelFound && st.ModelConfigFound &&
+		!st.VoiceIncompatible
 	st.Error = readinessError(st)
 	return st
 }
@@ -110,6 +125,8 @@ func readinessError(st Status) string {
 		return "piper executable path not set"
 	case st.ModelPath == "":
 		return "voice model path not set"
+	case st.VoiceIncompatible:
+		return legacyVoiceMsg
 	default:
 		return ""
 	}
