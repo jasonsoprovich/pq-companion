@@ -9,6 +9,19 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.8 — 2026-12-14
+
+/con lines in chat windows are colored by level again, like the game, your own DoTs get their own filter, and Zeal's tag messages no longer clutter raid say. Recasting charm on a pet that's still charmed no longer resets its timer.
+
+### Highlights
+- **/con colors in chat windows** — /con lines are colored by level like in game: red, yellow, white, dark blue, light blue or green. The NPC's level comes from your Zeal target, or from the database when that NPC always spawns at one level; otherwise the line keeps the Misc color. A new **/con lines** setting under Appearance can also color the faction word ("ready to attack", "kindly") or the whole faction half by standing, or turn it off.
+- **Your DoTs** — your own DoT ticks ("a gnoll has taken 48 damage from your Asphyxiate.") have their own kind next to Combat, and the spell's "has worn off" line goes with them, so a window or tab can show just your DoTs. Windows that already took Combat get it added automatically, so nothing disappears.
+- **Zeal tags out of raid say** — Zeal's nameplate tag (`ZEALTAG | …`) and map marker messages leave raid and group say for their own **Zeal tags** kind, which you can hide or give its own tab.
+
+### Fixes
+- **Recharm reset the charm timer** — casting charm on a pet that was still charmed fails ("This NPC cannot be charmed."), but the detrimental timers and pet overlay restarted the charm countdown anyway. The running timer now keeps its remaining time.
+- **Newer Piper voices failed to load** — voices retrained in November for Piper 1.5+ (amy-medium among them) can't be read by the 2023 standalone piper.exe. Settings now says so plainly and explains the two ways to fix it, instead of showing a raw error.
+
 ## v1.0.7 — 2026-12-13
 
 PQ Companion can now keep everything in one folder you can copy to another PC: turn on portable mode in the zip download. Chat Windows can show just your own fights, spells or pet, and triggers, overlays and chat windows react to log lines noticeably faster.
