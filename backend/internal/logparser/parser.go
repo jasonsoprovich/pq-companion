@@ -54,8 +54,12 @@ var (
 	//   "Your spell did not take hold."
 	//   "Your spell did not take hold on your target."
 	// EQ does not include the spell name; consumers correlate with the most
-	// recent cast.
-	reSpellDidNotTakeHold = regexp.MustCompile(`^Your spell did not take hold(?: on your target)?\.$`)
+	// recent cast. A charm that can't take hold logs its own line instead:
+	//   "This NPC cannot be charmed." (already charmed, e.g. your own pet
+	//     recharmed before the charm breaks, or charm-immune)
+	//   "You cannot have more than one pet at a time."
+	reSpellDidNotTakeHold = regexp.MustCompile(`^(?:Your spell did not take hold(?: on your target)?` +
+		`|This NPC cannot be charmed|You cannot have more than one pet at a time)\.$`)
 
 	// Combat — player hits NPC:
 	// "You slash a gnoll for 150 points of damage."

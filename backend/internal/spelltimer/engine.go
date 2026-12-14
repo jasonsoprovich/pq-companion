@@ -819,6 +819,9 @@ type Engine struct {
 	// tracking mode so a failed cast can drop the timer the Enchanter pack
 	// started on that cast line (see dropFailedCharmTimer).
 	charmCast charmCastRecord
+	// charmReplaced holds running charm timers that a charm timer started
+	// by charmCast overwrote, so a failed cast can put them back.
+	charmReplaced []*ActiveTimer
 
 	// petNameFn reports the player's live pet name ("" when none), so a
 	// same-named mob's death doesn't clear the pet's buff timers. nil means
@@ -1770,6 +1773,9 @@ func (e *Engine) startExternal(name string, category string, durationSecs, displ
 		IsCharm:              isCharm,
 		CasterCharacter:      caster,
 		clearOnContext:       policy.clearOnContext,
+	}
+	if isCharm {
+		e.noteCharmReplacedLocked(key)
 	}
 	e.timers[key] = timer
 	snap := e.snapshot(time.Now())

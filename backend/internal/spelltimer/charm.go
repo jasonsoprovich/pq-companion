@@ -98,6 +98,7 @@ func (e *Engine) recordCharmCast(castAt time.Time, spellName, target string, tar
 	spell := e.lookupCharmSpell(spellName)
 	e.mu.Lock()
 	e.charmCast = charmCastRecord{}
+	e.charmReplaced = nil
 	if spell != nil {
 		e.charmCast = charmCastRecord{
 			at:       castAt,
@@ -119,7 +120,9 @@ func (e *Engine) recordCharmCast(castAt time.Time, spellName, target string, tar
 func (e *Engine) dropFailedCharmTimer(at time.Time) {
 	e.mu.Lock()
 	c := e.charmCast
+	replaced := e.charmReplaced
 	e.charmCast = charmCastRecord{}
+	e.charmReplaced = nil
 	if c.at.IsZero() || (!at.IsZero() && at.Sub(c.at) > c.castTime+failedCharmWindow) {
 		e.mu.Unlock()
 		return
@@ -129,6 +132,14 @@ func (e *Engine) dropFailedCharmTimer(at time.Time) {
 		if t.IsCharm && !t.CastAt.Before(c.at.Add(-dedupGraceWindow)) {
 			delete(e.timers, k)
 			removed++
+		}
+	}
+	// Recasting charm on a pet that is still charmed fails ("This NPC
+	// cannot be charmed."), but the pack's timer for that cast had already
+	// replaced the running one. Put the running one back.
+	for _, t := range replaced {
+		if _, taken := e.timers[t.ID]; !taken {
+			e.timers[t.ID] = t
 		}
 	}
 	if removed == 0 {
@@ -213,6 +224,7 @@ func (e *Engine) confirmCharm(seq uint64) {
 	if p.target != "" && p.targetID != 0 {
 		key = timerKey(spell.Name, p.target+targetIDKeySep+strconv.Itoa(p.targetID))
 	}
+	e.noteCharmReplacedLocked(key)
 	e.timers[key] = &ActiveTimer{
 		ID:              key,
 		SpellName:       spell.Name,
@@ -233,4 +245,15 @@ func (e *Engine) confirmCharm(seq uint64) {
 	slog.Debug("timer-debug: native charm timer started",
 		"spell", spell.Name, "target", p.target, "duration_secs", durationSeconds)
 	e.hub.Broadcast(ws.Event{Type: WSEventTimers, Data: snap})
+}
+
+// noteCharmReplacedLocked remembers the running charm timer at key, if any,
+// before a charm timer for the current cast overwrites it.
+func (e *Engine) noteCharmReplacedLocked(key string) {
+	old := e.timers[key]
+	if old == nil || !old.IsCharm || !old.ExpiresAt.After(time.Now()) {
+		return
+	}
+	cp := *old
+	e.charmReplaced = append(e.charmReplaced, &cp)
 }

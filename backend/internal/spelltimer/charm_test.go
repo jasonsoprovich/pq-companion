@@ -173,3 +173,44 @@ func TestFailedCharmDropsPackTimer(t *testing.T) {
 		}
 	})
 }
+
+// Recasting charm on a pet that is still charmed fails with "This NPC cannot
+// be charmed." The pack's timer for that cast had already replaced the
+// running one; the running one must come back unchanged.
+func TestRecharmOnCharmedPetKeepsRunningTimer(t *testing.T) {
+	for _, line := range []string{"This NPC cannot be charmed.", "You cannot have more than one pet at a time."} {
+		t.Run(line, func(t *testing.T) {
+			e := charmEngine(t)
+			start := time.Now().Add(-time.Minute)
+			e.StartExternal("Beckon", "debuff", 420, 0, start, nil, 3347, "", "", false, "", false)
+			before := charmTimers(e)
+			if len(before) != 1 {
+				t.Fatalf("setup: %d charm timers", len(before))
+			}
+			want := before[0].ExpiresAt
+
+			castCharm(e, "Beckon")
+			e.StartExternal("Beckon", "debuff", 420, 0, time.Now(), nil, 3347, "", "", false, "", false)
+			if got := charmTimers(e); len(got) != 1 || got[0].ExpiresAt.Equal(want) {
+				t.Fatalf("setup: the recast should have refreshed the timer")
+			}
+			ev, ok := logparser.ClassifyMessage(line)
+			if !ok {
+				t.Fatalf("%q not parsed", line)
+			}
+			ev.Timestamp = time.Now()
+			e.Handle(ev)
+
+			got := charmTimers(e)
+			if len(got) != 1 || !got[0].ExpiresAt.Equal(want) {
+				t.Fatalf("want the original timer back (expires %v), got %d timers", want, len(got))
+			}
+			e.mu.Lock()
+			pending := e.pendingCharm
+			e.mu.Unlock()
+			if pending != nil {
+				t.Error("native charm still pending after the refusal")
+			}
+		})
+	}
+}
