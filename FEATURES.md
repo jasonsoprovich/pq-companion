@@ -2543,6 +2543,20 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.8 — /con colors, Your DoTs, Zeal tags, recharm fix
+
+- **Chat Windows: /con colors** — by level like the game (Zeal target level,
+  else the quarm.db level when every spawn of the name is one level);
+  per-window /con lines style: by level, + faction word, faction then
+  level, or off.
+- **Chat Windows: Your DoTs kind** — your own DoT ticks plus that spell's
+  worn-off line; a one-time upgrade adds it wherever Combat was picked
+  (saved windows, v1 share files).
+- **Chat Windows: Zeal tags kind** — ZEALTAG / ZT / ZEAL_MAP messages leave
+  raid and group say.
+- **Fixes** — a failed recharm ("This NPC cannot be charmed.") keeps the
+  running charm timer; Piper flags retrained voices the 2023 exe can't load.
+
 ## v1.0.7 — Portable mode, whose-lines chat filters, faster log reads
 
 - **Portable mode** — a `portable`/`portable.txt` marker next to the exe (or
