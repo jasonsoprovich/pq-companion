@@ -66,6 +66,8 @@ export interface ChatAppearance {
   no_item_links?: boolean
   // Fade the window while the cursor is over it, when clicks pass through.
   dim_on_hover?: boolean
+  // How visible a dimmed window stays, 0.05–0.9; omitted = 0.15.
+  dim_opacity?: number
   // How /con lines are colored; omitted = by level, like the game.
   con_style?: ChatConStyle
 }

@@ -53,6 +53,7 @@ import {
 } from '../../../lib/chatWindow'
 import { DEFAULT_MAX_TELL_TABS, tabsOffered } from '../../../lib/chatTabs'
 import TabsEditor from './TabsEditor'
+import { DEFAULT_DIM_OPACITY, MAX_DIM_OPACITY, MIN_DIM_OPACITY } from '../../../hooks/useDimOnHover'
 
 function Check({
   checked,
@@ -516,6 +517,26 @@ export function AppearanceTab({
             label="Dim on hover"
           />
         </div>
+        {a.dim_on_hover && (
+          <Row label="Dim to">
+            <input
+              type="range"
+              min={MIN_DIM_OPACITY}
+              max={MAX_DIM_OPACITY}
+              step={0.05}
+              value={a.dim_opacity || DEFAULT_DIM_OPACITY}
+              onChange={(e) => {
+                const v = Number(e.target.value)
+                setA({ dim_opacity: Math.abs(v - DEFAULT_DIM_OPACITY) < 0.001 ? undefined : v })
+              }}
+              aria-label="Dimmed visibility"
+            />
+            <span className="text-xs" style={{ color: 'var(--color-foreground)' }}>
+              {Math.round((a.dim_opacity || DEFAULT_DIM_OPACITY) * 100)}%
+              {!a.dim_opacity && ' (default)'}
+            </span>
+          </Row>
+        )}
         <Hint>
           Abbreviated chat shows “Xues: 53 cleric lfg” instead of “Xues tells the guild, ‘53 cleric
           lfg’”, like Zeal’s abbreviated chat. Turn on channel tags to keep the channel. Rules still
@@ -529,7 +550,8 @@ export function AppearanceTab({
         <Hint>
           Dim on hover fades the window while your cursor is over it, so the game’s right-click
           menus and spell bar show through. It works when clicks pass through to the game: locked in
-          click-through mode (the header, tabs and item links stay solid) or display-only.
+          click-through mode (the header, tabs and item links stay solid) or display-only. Dim to
+          sets how visible the window stays: lower is fainter.
         </Hint>
       </Box>
       <Box>

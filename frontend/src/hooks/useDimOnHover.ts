@@ -3,8 +3,11 @@ import { OVERLAY_CURSOR_EVENT } from './useOverlayLock'
 
 type Point = { x: number; y: number } | null
 
-// How see-through a dimmed window gets.
-export const DIM_OPACITY = 0.15
+// How visible a dimmed window stays unless the window sets its own level
+// (appearance.dim_opacity; mirrors chatwindow.DefaultDimOpacity).
+export const DEFAULT_DIM_OPACITY = 0.15
+export const MIN_DIM_OPACITY = 0.05
+export const MAX_DIM_OPACITY = 0.9
 
 /**
  * Dims a click-through overlay while the cursor is over it, so what the game

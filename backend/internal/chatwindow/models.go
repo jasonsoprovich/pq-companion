@@ -133,6 +133,13 @@ type Rule struct {
 	PinMinutes int    `json:"pin_minutes,omitempty"`
 }
 
+// Dim on hover levels (Appearance.DimOpacity).
+const (
+	DefaultDimOpacity = 0.15
+	MinDimOpacity     = 0.05
+	MaxDimOpacity     = 0.9
+)
+
 // Appearance is how one window looks. Font scale and opacity live on the
 // window, not in the global overlay settings, because each chat window has a
 // different job (a big raid-callout window, a small tells window).
@@ -161,6 +168,9 @@ type Appearance struct {
 	// display-only) while the cursor is over it, so the game's menus
 	// underneath show through. Display only.
 	DimOnHover bool `json:"dim_on_hover,omitempty"`
+	// DimOpacity is how visible a dimmed window stays, MinDimOpacity to
+	// MaxDimOpacity; 0 = DefaultDimOpacity.
+	DimOpacity float64 `json:"dim_opacity,omitempty"`
 	// ConStyle is how /con lines are colored: "" (by level, like the game),
 	// ConStyleWord, ConStyleSplit or ConStyleOff. Display only.
 	ConStyle string `json:"con_style,omitempty"`

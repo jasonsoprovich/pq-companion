@@ -111,6 +111,9 @@ func Validate(def WindowDef) (WindowDef, error) {
 		a.Opacity = 0.85
 	}
 	a.Opacity = clamp(a.Opacity, 0.1, 1)
+	if a.DimOpacity != 0 {
+		a.DimOpacity = clamp(a.DimOpacity, MinDimOpacity, MaxDimOpacity)
+	}
 	colors := map[string]string{}
 	for k, v := range a.ChannelColors {
 		k = normKey(k)

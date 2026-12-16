@@ -34,7 +34,7 @@ import { useNowMs } from '../hooks/useCustomOverlays'
 import { CollapseToggle, useOverlayCollapse } from '../hooks/useOverlayCollapse'
 import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
-import { DIM_OPACITY, useDimOnHover } from '../hooks/useDimOnHover'
+import { DEFAULT_DIM_OPACITY, useDimOnHover } from '../hooks/useDimOnHover'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
 import { CHAT_WINDOW_COLOR, displayText, fontPx, replyName, scaleForPx } from '../lib/chatWindow'
@@ -268,7 +268,7 @@ export default function ChatWindowPage(): React.ReactElement {
         height: '100%',
         backgroundColor: `rgba(10,10,12,${chrome ? opacity : 0})`,
         border: `1px solid rgba(255,255,255,${chrome ? 0.12 : 0})`,
-        opacity: dimmed ? DIM_OPACITY : 1,
+        opacity: dimmed ? win?.def.appearance.dim_opacity || DEFAULT_DIM_OPACITY : 1,
         transition: 'background-color 0.4s ease, border-color 0.4s ease, opacity 0.15s ease',
         borderRadius: 8,
         display: 'flex',

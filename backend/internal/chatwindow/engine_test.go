@@ -616,3 +616,15 @@ func TestSelfTokenSkipsOwnSaveLine(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateDimOpacity(t *testing.T) {
+	for in, want := range map[float64]float64{0: 0, 0.01: MinDimOpacity, 0.4: 0.4, 2: MaxDimOpacity} {
+		v, err := Validate(WindowDef{Name: "w", Sources: Sources{Other: true}, Appearance: Appearance{DimOnHover: true, DimOpacity: in}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.Appearance.DimOpacity != want {
+			t.Errorf("DimOpacity %v: got %v, want %v", in, v.Appearance.DimOpacity, want)
+		}
+	}
+}
