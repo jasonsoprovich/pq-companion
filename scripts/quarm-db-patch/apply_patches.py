@@ -10,7 +10,7 @@ next dump.
 Two upstream sources (the quests repo's sql/ is applied manually on the server
 and overrides EQMacEmu's values):
   - SecretsOTheP/EQMacEmu  utils/sql/git/{required,content}/  @ fc75fcf
-  - SecretsOTheP/quests    sql/                               @ 05a3ec0
+  - SecretsOTheP/quests    sql/                               @ b4b932f
 Then the local LOCAL_FILES run last: live changes from the official patch
 notes that no upstream SQL file carries.
 
@@ -28,7 +28,7 @@ data_buckets, launcher tables) are skipped: quarm.db holds no live state.
 Usage:
   python3 -I apply_patches.py --db quarm.db \
       --eqmacemu-dir <EQMacEmu>/utils/sql/git --quests-dir <quests>/sql \
-      --manual manual-2026-11-22.sql
+      --manual manual-2026-11-22.sql --manual manual-2026-12-16.sql
 
 Replaying onto an already-patched quarm.db is a no-op (every file is guarded
 or idempotent). Drop this once a dump taken after 2026-11-22 is converted.
@@ -50,17 +50,30 @@ EQMACEMU_FILES = [
     "content/2026_11_20_Wakening_Lands_Port_Scrolls_PoP.sql",
 ]
 
-# Run only from their hand translation in the --manual file.
-MANUAL_ONLY = {"2026_11_15_Elemental_Bard_Instrument_Sources.sql"}
+# Run only from their hand translation in a --manual file.
+MANUAL_ONLY = {
+    "2026_11_15_Elemental_Bard_Instrument_Sources.sql",
+    "2026_12_03_Planar_Encounter_Loot.sql",
+    "2026_12_03_PoAir_Xegony_Rainbow.sql",
+    "2026_12_03_Time_Phase_3_Loot.sql",
+    "2026_12_04_Time_Early_Phase_Catchup_Loot.sql",
+}
 
 # 2026_10_24_Torment_Avatar_Placeholder_Blood.sql is already in the dump.
 QUESTS_FILES = [
     "2026_10_22_Item_Appearance_Fixes.sql",
     "2026_10_24_Elemental_Essence_Parent_Chance.sql",
     "2026_10_25_Obsidianwood_Sap_Drop_Chance.sql",
+    # Dec 16 patch: Air/Earth encounter loot, Air rainbow portal door, Time
+    # Phase 3 split, Time P1-P3 catch-up loot (upstream deployment order).
+    "2026_12_03_Planar_Encounter_Loot.sql",
+    "2026_12_03_PoAir_Xegony_Rainbow.sql",
+    "2026_12_03_Time_Phase_3_Loot.sql",
+    "2026_12_04_Time_Early_Phase_Catchup_Loot.sql",
 ]
 
-# Not replayed: launcher/PvP/rule/timer-cleanup files touch server state only.
+# Not replayed: launcher/PvP/rule/timer-cleanup files touch server state only
+# (EQMacEmu optional/2026_12_03_Quake_Interval.sql is rule_values only).
 
 LOCAL_FILES = []
 
@@ -104,13 +117,17 @@ def rewrite(stmt):
     return stmt
 
 
-def load_manual(path):
-    """Return {(when, file): sql} for the --manual file's blocks."""
-    if not path:
-        return {}
-    parts = MANUAL_MARK.split(open(path).read())
-    return {(parts[i], parts[i + 1]): parts[i + 2]
-            for i in range(1, len(parts), 3)}
+def load_manual(paths):
+    """Return {(when, file): sql} for the --manual files' blocks."""
+    out = {}
+    for path in paths or []:
+        parts = MANUAL_MARK.split(open(path).read())
+        for i in range(1, len(parts), 3):
+            key = (parts[i], parts[i + 1])
+            if key in out:
+                sys.exit(f"duplicate manual block {key} in {path}")
+            out[key] = parts[i + 2]
+    return out
 
 
 def run_manual(db, name, sql, failures):
@@ -160,7 +177,7 @@ def main():
     ap.add_argument("--db", required=True)
     ap.add_argument("--eqmacemu-dir", required=True)
     ap.add_argument("--quests-dir", required=True)
-    ap.add_argument("--manual")
+    ap.add_argument("--manual", action="append")
     args = ap.parse_args()
 
     manual = load_manual(args.manual)

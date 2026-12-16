@@ -63994,6 +63994,15 @@
  {
   "zone": "mischiefplane",
   "npc": "Peachy D-Vicci",
+  "rewards": [
+   9506,
+   9507,
+   9508,
+   9509,
+   9511,
+   9512,
+   9513
+  ],
   "turnins": [
    9504
   ],
@@ -64011,7 +64020,16 @@
      9504,
      9504
     ],
-    "text": "reaches into her satchel and pulls out a small box. 'Here ya go! Enjoy it. Come back soon. Just a warning though, I cant give you a box that you already have. There isn't enough for everyone you know!'"
+    "text": "reaches into her satchel and pulls out a small box. 'Here ya go! Enjoy it. Come back soon. Just a warning though, I cant give you a box that you already have. There isn't enough for everyone you know!'",
+    "grants": [
+     9511,
+     9508,
+     9513,
+     9512,
+     9507,
+     9506,
+     9509
+    ]
    }
   ]
  },
