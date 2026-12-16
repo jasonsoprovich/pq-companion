@@ -9,6 +9,22 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.9 — 2026-12-15
+
+Updated for the December 16 Project Quarm patch: the new Plane of Time catch-up loot and the Air and Earth encounter loot show in loot tables and item sources, Coirnav's raid timers follow his longer 25-minute event, and seven click buffs now time out at one hour. Chat window item links no longer stop working partway through a raid, and they stay clickable in click-through mode.
+
+### Highlights
+- **December 16 patch loot** — the Plane of Time Phase 1–3 bosses show their new bonus rolls: class catch-up gear (8% in Phase 1, 12% in Phase 2, 15% in Phase 3), 25% themed gear from earlier planes and 25% Elemental armor molds and patterns on select bosses. Also new: the Xegony event minis' and Rathe Councilmen's 25% gear rolls, Avatar of the Elements' guaranteed Essence, Featherwood Bow Staff at 12% in Air, and Blade of War at about 50% from Rallos Zek the Warlord. Peachy D'Vicci's gift boxes now show as quest rewards.
+- **One-hour click buffs** — buffs from Twilight Shroud, Koadic's Robe of Heightened Focus, Fervid Gloves of the Warder, Shawl of Eternal Forces, Shrunken Goblin Skull Earring, Dark Cloak of the Sky and Carved Avian Mask now get a one-hour timer when you carry the item.
+- **Clickable links in click-through windows** — a locked chat window in click-through mode keeps its item links clickable; everything else still passes through to the game.
+- **Dim on hover** — a new per-window switch fades a click-through chat window while your cursor is over it, so EQ's right-click menus and spell bar show through. A slider sets how far it dims.
+
+### Fixes
+- **Coirnav timers** — the Plane of Water event clock is now 25 minutes, with its warnings at 20, 22 and 24 minutes, and final-phase reinforcements every 72 seconds. Coirnav Kill Tracker counters you already installed update themselves unless you changed their timing.
+- **Hedge Maze and Keeper of Sorrows optional** — the PoP flag tracker no longer requires them for Terris Thule and Saryrn. They count as bonus steps once done.
+- **Item links stopped working mid-raid** — in busy raids, chat window item links could switch off for every channel until you zoned. They now keep working.
+- **Your own save line** — the line the game prints when you save ("Yourname saved.") no longer gets highlighted and pinned by the Mentions me rule, and it's filed under System. Gear focus emotes (shimmers, sparkles, feels alive with power) are filed under Spells.
+
 ## v1.0.8 — 2026-12-14
 
 /con lines in chat windows are colored by level again, like the game, your own DoTs get their own filter, and Zeal's tag messages no longer clutter raid say. Recasting charm on a pet that's still charmed no longer resets its timer.
