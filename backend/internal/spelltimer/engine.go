@@ -612,6 +612,12 @@ type Engine struct {
 	// succession — see that method's doc comment for the (narrow) scope.
 	lastCastTargetID int
 
+	// lastCastClaimed is set once a landing of a single-target lastCastSpell
+	// on someone else has been taken as the player's own. One cast lands
+	// once, so later lands of the same spell (another enchanter mezzing a
+	// same-named mob nearby) are someone else's until the next cast.
+	lastCastClaimed bool
+
 	// clickableSpellIDs is the set of spell IDs produced by some item's click
 	// or proc effect, lazily loaded from the DB on first need (see
 	// resolveLandedSpellName). Used as a last resort to disambiguate instant
@@ -1060,6 +1066,7 @@ func (e *Engine) Handle(ev logparser.LogEvent) {
 		}
 		e.lastCastTarget = e.lastPipeTarget
 		e.lastCastTargetID = e.lastPipeTargetID
+		e.lastCastClaimed = false
 		// Prefer the target the pipe showed when this cast began: the
 		// current one may already be the next mob (see pipeCastStart).
 		if cs := e.pipeCastStart; strings.EqualFold(cs.spell, data.SpellName) &&
@@ -1099,6 +1106,7 @@ func (e *Engine) Handle(ev logparser.LogEvent) {
 		e.lastCastLogAt = time.Time{}
 		e.lastCastTarget = ""
 		e.lastCastTargetID = 0
+		e.lastCastClaimed = false
 		e.pendingCharm = nil
 		e.mu.Unlock()
 		e.dropFailedCharmTimer(ev.Timestamp)
@@ -1959,6 +1967,8 @@ func isSingleTargetSpellType(targetType int) bool {
 //     This turns the check from a heuristic into an exact match whenever
 //     pipe data is available, which is the common case that was previously
 //     misattributing other players' casts of the same spell to the user.
+//   - A single-target cast lands once: after one landing on someone else
+//     was claimed (claimSingleTargetCast), the rest are someone else's.
 //   - For group/AE spell types, or when no pipe target was recorded, target
 //     can't be checked this way — one legitimate cast produces several
 //     differently-targeted land lines (or the pipe is disconnected) — so the
@@ -1969,10 +1979,23 @@ func (e *Engine) recentSelfCastMatches(spellName, target string, singleTarget bo
 	if e.lastCastSpell != spellName || time.Since(e.lastCastAt) > lastCastWindow {
 		return false
 	}
+	if singleTarget && e.lastCastClaimed {
+		return false
+	}
 	if singleTarget && e.lastCastTarget != "" {
 		return normalizeNPCName(e.lastCastTarget) == normalizeNPCName(target)
 	}
 	return true
+}
+
+// claimSingleTargetCast marks the last cast's one landing as taken (see
+// lastCastClaimed).
+func (e *Engine) claimSingleTargetCast(spellName string) {
+	e.mu.Lock()
+	if e.lastCastSpell == spellName {
+		e.lastCastClaimed = true
+	}
+	e.mu.Unlock()
 }
 
 // onSpellLanded creates (or refreshes) a timer for a spell that just took
@@ -2102,6 +2125,9 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 	// cast it. "Only show spells I cast" (onlyMyCasts) narrows that to the
 	// player's own casts; see selfLandIsMine.
 	selfMine := isSelfTarget && e.selfLandIsMine(corr, spellName, spell)
+	// Asked once per land: claiming a single-target cast (below) changes
+	// the answer for the next land.
+	castByMe := e.castByMeFor(corr, spellName, target, spell)
 	switch cat {
 	case CategoryBuff:
 		switch e.trackingScope() {
@@ -2113,7 +2139,7 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 			}
 		case scopeCastByMe:
 			if !isSelfTarget {
-				if !e.castByMeFor(corr, spellName, target, spell) {
+				if !castByMe {
 					slog.Debug("timer-debug: spell-landed skipped (scope=cast_by_me, no matching local cast)",
 						"spell", spellName, "target", target)
 					return
@@ -2128,7 +2154,7 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 
 	default:
 		if e.trackingScope() != scopeAnyone && !isSelfTarget {
-			if !e.castByMeFor(corr, spellName, target, spell) {
+			if !castByMe {
 				slog.Debug("timer-debug: detrimental spell-landed skipped (no matching local cast)",
 					"spell", spellName, "target", target, "category", cat)
 				return
@@ -2152,7 +2178,6 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 	// "landed on me means mine": a shadow knight's Aura of Darkness Recourse
 	// hits their whole group, so it counts only when the player cast the
 	// parent spell.
-	castByMe := e.castByMeFor(corr, spellName, target, spell)
 	othersRecourse := isSelfTarget && !selfMine && e.db.RecourseParent(spell.ID) != ""
 	if e.classFilterFn != nil {
 		if enabled, classIdx := e.classFilterFn(); !classFilterAllowsSpell(spell, castByMe || (isSelfTarget && !othersRecourse), enabled, classIdx) {
@@ -2160,6 +2185,10 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 				"spell", spellName, "target", target, "category", cat, "class_idx", classIdx)
 			return
 		}
+	}
+
+	if castByMe && !isSelfTarget && isSingleTargetSpellType(spell.TargetType) {
+		e.claimSingleTargetCast(spellName)
 	}
 
 	// Per-spell "hide" override (Settings > Overlays > Detrimental timer

@@ -1860,3 +1860,26 @@ func TestHandle_Kill_LeavesStackedTimersAlone(t *testing.T) {
 		t.Errorf("stacked timer should survive a kill of its same-named target, got %d timers", len(e.timers))
 	}
 }
+
+// Six same-named mobs: once the player's single-target cast has claimed its
+// landing, another caster's mez on a same-named mob nearby isn't theirs.
+// A group spell isn't limited, and the next cast starts fresh.
+func TestSingleTargetCastClaimsOneLanding(t *testing.T) {
+	e := &Engine{}
+	e.lastCastSpell, e.lastCastAt, e.lastCastTarget = "Mesmerize", time.Now(), "A Rathe Councilman"
+	if !e.recentSelfCastMatches("Mesmerize", "A Rathe Councilman", true) {
+		t.Fatal("own landing should match")
+	}
+	e.claimSingleTargetCast("Mesmerize")
+	if e.recentSelfCastMatches("Mesmerize", "A Rathe Councilman", true) {
+		t.Fatal("second landing of one cast should be someone else's")
+	}
+	if !e.recentSelfCastMatches("Mesmerize", "", false) {
+		t.Fatal("non-single-target checks are not limited by the claim")
+	}
+	e.Handle(logparser.LogEvent{Type: logparser.EventSpellCast,
+		Data: logparser.SpellCastData{SpellName: "Mesmerize"}})
+	if e.lastCastClaimed {
+		t.Fatal("a new cast should clear the claim")
+	}
+}
