@@ -335,6 +335,8 @@ export default function ChatWindowPage(): React.ReactElement {
           pins={win.state.pins}
           nowMs={now}
           interactive={interactive}
+          linksInteractive={mode !== 'display-only' || !locked}
+          linkProps={headerInteractionProps}
           viewKey={tabs.active}
           between={
             tabs.enabled && (

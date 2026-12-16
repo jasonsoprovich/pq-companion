@@ -14,6 +14,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, Pin, X } from 'lucide-react'
 import type { ChatItemLink, ChatLine, ChatPin, ChatWindowDef } from '../../types/chatWindow'
 import { channelTag, formatTime, lineColor, lineSegments, tagColor } from '../../lib/chatWindow'
+import type { InteractionProps } from '../../hooks/useOverlayLock'
 
 const BOTTOM_SLACK_PX = 24
 const BASE_FONT_PX = 12
@@ -30,6 +31,8 @@ export default function ChatLinesView({
   onLinkClick,
   emptyText,
   interactive = true,
+  linksInteractive = interactive,
+  linkProps,
   between,
   viewKey,
 }: {
@@ -44,6 +47,11 @@ export default function ChatLinesView({
   emptyText?: string
   // False while the window passes clicks through (no selection, no menu).
   interactive?: boolean
+  // Item links can stay clickable in a click-through window: linkProps
+  // marks them as hot regions (useOverlayLock), so hovering one takes the
+  // mouse and everything else still reaches the game.
+  linksInteractive?: boolean
+  linkProps?: InteractionProps
   between?: React.ReactNode
   viewKey?: string
 }): React.ReactElement {
@@ -109,9 +117,10 @@ export default function ChatLinesView({
             s.link ? (
               <span
                 key={i}
-                title={onLinkClick && interactive ? 'Show in Item Info' : undefined}
+                {...(onLinkClick && linksInteractive ? linkProps : undefined)}
+                title={onLinkClick && linksInteractive ? 'Show in Item Info' : undefined}
                 onClick={
-                  onLinkClick && interactive
+                  onLinkClick && linksInteractive
                     ? (e) => {
                         e.stopPropagation()
                         onLinkClick(s.link!)
@@ -122,7 +131,7 @@ export default function ChatLinesView({
                   color: LINK_COLOR,
                   textDecoration: 'underline dotted',
                   textUnderlineOffset: 2,
-                  cursor: onLinkClick && interactive ? 'pointer' : undefined,
+                  cursor: onLinkClick && linksInteractive ? 'pointer' : undefined,
                 }}
               >
                 {s.text}
