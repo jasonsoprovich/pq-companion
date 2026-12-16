@@ -2182,6 +2182,9 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 
 	baseDurationSec := float64(durationTicks) * eqTickSeconds
 	durationSeconds := e.applyDurationModifiers(spell, baseDurationSec)
+	if secs, ok := e.clickBuffOverride(spell, castByMe); ok {
+		durationSeconds = secs
+	}
 	expiresAt := landedAt.Add(time.Duration(float64(time.Second) * durationSeconds))
 
 	slog.Debug("timer-debug: duration computed",
