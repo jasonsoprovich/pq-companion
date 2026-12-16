@@ -153,6 +153,9 @@ func SimplePatternWith(m Simple, opts Options) (string, error) {
 // selfTokenRe finds {c}, {char} and {self} in a regex, case-insensitively.
 var selfTokenRe = regexp.MustCompile(`(?i)\{(?:c|char|self)\}`)
 
+// HasSelfToken reports whether text uses {c}, {char} or {self}.
+func HasSelfToken(text string) bool { return selfTokenRe.MatchString(text) }
+
 // ExpandSelf replaces {c}, {char} and {self} in a regex with the active
 // character's name. With no name they match nothing.
 func ExpandSelf(pattern, self string) string {

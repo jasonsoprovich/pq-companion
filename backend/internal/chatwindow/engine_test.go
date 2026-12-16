@@ -593,3 +593,26 @@ func TestReplayFlag(t *testing.T) {
 		}
 	}
 }
+
+// "Osui saved." names you but isn't about you: a {c} keep rule skips it.
+func TestSelfTokenSkipsOwnSaveLine(t *testing.T) {
+	def := WindowDef{
+		Name:    "Other",
+		Sources: Sources{Other: true},
+		Keep:    []Rule{{Name: "mentions me", Enabled: true, Text: "{c}", Color: "#ff0000"}},
+	}
+	v, err := Validate(def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cw := compileWindow(v, "Osui")
+	for line, want := range map[string]string{
+		"Osui saved.":                      VerdictShown,
+		"**A Magic Die is rolled by Osui.": VerdictKept,
+	} {
+		l := lineFromLog(t0, line, "Osui", nil)
+		if got := cw.evaluate(&l).result; got != want {
+			t.Errorf("%q: got %s, want %s", line, got, want)
+		}
+	}
+}

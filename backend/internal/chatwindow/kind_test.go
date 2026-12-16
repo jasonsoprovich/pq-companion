@@ -15,6 +15,11 @@ func TestClassifyKind(t *testing.T) {
 		want string
 	}{
 		{"Welcome to EverQuest!", KindSystem},
+		{"Osui saved.", KindSystem},
+		{"Your Mask of Secrets flickers with a pale light.", KindSpells},
+		{"Your Romar's Slippers of Visions shimmers briefly.", KindSpells},
+		{"Your Crown of Ambivalence sparkles.", KindSpells},
+		{"Your Wand of the Firestorm feels alive with power.", KindSpells},
 		{"You have entered Plane of Tranquility.", KindSystem},
 		{"MESSAGE OF THE DAY: Welcome to Project Quarm! The standard ruleset is currently in effect.", KindSystem},
 		{"It will take you about 30 seconds to prepare your camp.", KindSystem},

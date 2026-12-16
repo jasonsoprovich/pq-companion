@@ -12,6 +12,9 @@ type compiledRule struct {
 	rule     Rule
 	re       *regexp.Regexp // nil = every line the channel/speakers allow
 	speakers map[string]bool
+	// selfSave is the character's own "Osui saved." line, which a rule
+	// using {c} skips: it names you but is not about you.
+	selfSave string
 }
 
 // compiledWindow is a window's sources and rules, compiled for one active
@@ -46,6 +49,9 @@ func compileRule(r Rule, self string) (compiledRule, error) {
 	}
 	if r.Text == "" {
 		return cr, nil
+	}
+	if self != "" && linematch.HasSelfToken(r.Text) {
+		cr.selfSave = self + " saved."
 	}
 	var pattern string
 	if r.Mode == MatchSimple {
@@ -144,6 +150,9 @@ func (cr *compiledRule) match(l *Line) bool {
 	}
 	if cr.re == nil {
 		return true
+	}
+	if cr.selfSave != "" && !l.isChat() && strings.EqualFold(l.Text, cr.selfSave) {
+		return false
 	}
 	// A channel-scoped rule matches a chat line's message body; non-chat
 	// lines have no body, so they match on the whole line.

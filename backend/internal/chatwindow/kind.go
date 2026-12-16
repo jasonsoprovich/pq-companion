@@ -112,16 +112,20 @@ var (
 	reOtherCast = regexp.MustCompile(`^.+ begins to (?:cast a spell|sing a song)\.$`)
 	// Casting chatter the parser has no event for: interrupts and recovered
 	// concentration, songs cut off, crit heals, glowing clickies, and the
-	// bard blast emote. Without these they land in misc and drown it.
+	// bard blast emote, focus effect emotes. Without these they land in misc and drown it.
 	reSpellChatter = regexp.MustCompile(`^(?:.+'s casting is interrupted!` +
 		`|.+ regains concentration and continues casting\.` +
 		`|You regain your concentration and continue your casting\.` +
 		`|.+'s song ends abruptly\.|Your song ends abruptly\.` +
 		`|.+ performs? an exceptional heal! \(\d+\)` +
 		`|.+ begins to glow\.` +
+		// Focus effects firing on your gear.
+		`|Your .+ (?:shimmers briefly|flickers with a pale light|sparkles|feels alive with power)\.` +
 		`|.+ lets loose a piercing blast\.)$`)
 	reExp  = regexp.MustCompile(`^You gain(?:ed)? (?:raid |party |group )?experience`)
 	reCamp = regexp.MustCompile(`^It will take (?:you )?about \d+ (?:more )?seconds to prepare your camp\.$`)
+	// The client's save notice ("Osui saved.").
+	reSaved = regexp.MustCompile(`^[A-Z][a-z]+ saved\.$`)
 	// A guild MOTD logs as "Name - text" with no prefix.
 	reGuildMOTD = regexp.MustCompile(`^[A-Z][a-z]+ - .+`)
 	// Pets talk to their owner and call them Master: "Gobaner says 'Sorry,
@@ -370,7 +374,7 @@ func classifyKindEvent(msg string) (string, *logparser.LogEvent) {
 			return KindSystem, nil
 		}
 	}
-	if reCamp.MatchString(msg) || reExp.MatchString(msg) {
+	if reCamp.MatchString(msg) || reExp.MatchString(msg) || reSaved.MatchString(msg) {
 		return KindSystem, nil
 	}
 	if reLoot.MatchString(msg) || reMoney.MatchString(msg) {
