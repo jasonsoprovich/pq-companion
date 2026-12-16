@@ -34,6 +34,7 @@ import { useNowMs } from '../hooks/useCustomOverlays'
 import { CollapseToggle, useOverlayCollapse } from '../hooks/useOverlayCollapse'
 import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
+import { DIM_OPACITY, useDimOnHover } from '../hooks/useDimOnHover'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
 import { CHAT_WINDOW_COLOR, displayText, fontPx, replyName, scaleForPx } from '../lib/chatWindow'
@@ -98,6 +99,14 @@ export default function ChatWindowPage(): React.ReactElement {
     if (wid === id) appendRef.current?.(lines, replay)
   })
   const win = cw.windows.find((w) => w.def.id === id)
+  // In both pass-through modes rowsInteractive is true only while
+  // positioning.
+  const dimmed = useDimOnHover({
+    enabled: !!win?.def.appearance.dim_on_hover,
+    mode,
+    locked,
+    positioning: rowsInteractive,
+  })
   const now = useNowMs((win?.state.pins.length ?? 0) > 0, cw.skewMs, PIN_TICK_MS)
 
   // Ctrl+scroll font size: shown at once, saved on a short debounce.
@@ -259,7 +268,8 @@ export default function ChatWindowPage(): React.ReactElement {
         height: '100%',
         backgroundColor: `rgba(10,10,12,${chrome ? opacity : 0})`,
         border: `1px solid rgba(255,255,255,${chrome ? 0.12 : 0})`,
-        transition: 'background-color 0.4s ease, border-color 0.4s ease',
+        opacity: dimmed ? DIM_OPACITY : 1,
+        transition: 'background-color 0.4s ease, border-color 0.4s ease, opacity 0.15s ease',
         borderRadius: 8,
         display: 'flex',
         flexDirection: 'column',

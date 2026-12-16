@@ -510,6 +510,11 @@ export function AppearanceTab({
             label="Copy item link on click"
             disabled={!!a.no_item_links}
           />
+          <Check
+            checked={!!a.dim_on_hover}
+            onChange={(v) => setA({ dim_on_hover: v || undefined })}
+            label="Dim on hover"
+          />
         </div>
         <Hint>
           Abbreviated chat shows “Xues: 53 cleric lfg” instead of “Xues tells the guild, ‘53 cleric
@@ -520,6 +525,11 @@ export function AppearanceTab({
           With Zeal running, item links in chat are clickable and show the item in the Item Info
           overlay. Copy item link on click also copies the link, ready to paste into chat with
           Ctrl+V. Turn Item links off to show item names as plain text.
+        </Hint>
+        <Hint>
+          Dim on hover fades the window while your cursor is over it, so the game’s right-click
+          menus and spell bar show through. It works when clicks pass through to the game: locked in
+          click-through mode (the header, tabs and item links stay solid) or display-only.
         </Hint>
       </Box>
       <Box>

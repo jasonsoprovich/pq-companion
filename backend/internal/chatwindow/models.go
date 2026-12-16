@@ -157,6 +157,10 @@ type Appearance struct {
 	// plain text. When every enabled window has them off, pairing is
 	// skipped entirely (no hold).
 	NoItemLinks bool `json:"no_item_links,omitempty"`
+	// DimOnHover fades a click-through window (locked click-through or
+	// display-only) while the cursor is over it, so the game's menus
+	// underneath show through. Display only.
+	DimOnHover bool `json:"dim_on_hover,omitempty"`
 	// ConStyle is how /con lines are colored: "" (by level, like the game),
 	// ConStyleWord, ConStyleSplit or ConStyleOff. Display only.
 	ConStyle string `json:"con_style,omitempty"`

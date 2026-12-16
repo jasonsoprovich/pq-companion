@@ -64,6 +64,8 @@ export interface ChatAppearance {
   copy_link_on_click?: boolean
   // Item links off: item names show as plain text.
   no_item_links?: boolean
+  // Fade the window while the cursor is over it, when clicks pass through.
+  dim_on_hover?: boolean
   // How /con lines are colored; omitted = by level, like the game.
   con_style?: ChatConStyle
 }
