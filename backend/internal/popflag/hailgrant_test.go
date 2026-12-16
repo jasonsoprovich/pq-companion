@@ -102,8 +102,8 @@ func TestGrantLinesDisjointFromReadings(t *testing.T) {
 	}
 }
 
-// Every annotated step must be grantable: a required hail with a scalar
-// qglobal (ApplyHailGrant floors it). Always-up hails also need a reminder
+// Every annotated step must be grantable: a required (or bonus, a former
+// requirement) hail with a scalar qglobal (ApplyHailGrant floors it). Always-up hails also need a reminder
 // zone + NPC; timed hails (a projection that spawns on the kill) must not
 // carry one, or the zone-in reminder would point at an NPC that isn't up.
 // Grant lines must also be unambiguous across the dataset.
@@ -119,7 +119,7 @@ func TestGrantDatasetInvariants(t *testing.T) {
 		}
 		n++
 		kind := f.StepKind
-		if (kind != "hail" && kind != "timed_hail" && kind != "kill") || f.Optional {
+		if (kind != "hail" && kind != "timed_hail" && kind != "kill") || (f.Optional && f.Role != "bonus") {
 			t.Errorf("%s: grant lines on a non-required or non-hail step (kind=%q optional=%v)", f.ID, f.StepKind, f.Optional)
 		}
 		if f.Qglobal == "" || f.BitPosition > 0 || atoi(f.QglobalValue) < 1 {
