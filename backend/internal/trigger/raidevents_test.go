@@ -82,9 +82,9 @@ func TestRaidEventTimersFire(t *testing.T) {
 		t.Errorf("PoTime clock after 'thirty minutes' = %v", got)
 	}
 
-	// Coirnav's final phase starts a repeating 49s reinforcement timer.
+	// Coirnav's final phase starts a repeating 72s reinforcement timer.
 	e.Handle(now, `Water surges, ice fractures and vapor coils through the reef as Coirnav summons the remaining defenders of the depths.`)
-	if sink.starts["Coirnav: reinforcements"] != 49 || sink.repeats["Coirnav: reinforcements"] != 30 {
+	if sink.starts["Coirnav: reinforcements"] != 72 || sink.repeats["Coirnav: reinforcements"] != 30 {
 		t.Errorf("Coirnav reinforcements: start %v repeat %v", sink.starts["Coirnav: reinforcements"], sink.repeats["Coirnav: reinforcements"])
 	}
 

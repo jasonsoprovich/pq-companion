@@ -8,7 +8,7 @@ func raidPoPWater() raidPackDef {
 		Name: "Raid: Plane of Water",
 		Description: "Plane of Water: the reef nameds and Coirnav. Boss spell " +
 			"recast timers that bind to the boss casting them, cure alerts for " +
-			"curable debuffs on you, and Coirnav's 15-minute event clock, " +
+			"curable debuffs on you, and Coirnav's 25-minute event clock, " +
 			"minion waves and phase callouts. /tell <boss> x (e.g. /tell " +
 			"hydrotha x) shows the boss's level, resists, abilities and " +
 			"spells. " + raidCredit,
@@ -84,11 +84,12 @@ func raidPoPWater() raidPackDef {
 
 func raidPoPWaterEvents() []Trigger {
 	// Coirnav (powater/encounters/Coirnav.lua): the Guardian's death starts a
-	// 900s clock and the vapor minions; ice minions follow at 180s and water
-	// minions at 300s. Warnings at 600s, 720s and 840s pin the clock; at 900s
-	// the raid is banished.
+	// 1500s clock (900s before the 2026-12-16 patch) and the vapor minions;
+	// ice minions follow at 180s and water minions at 300s. Warnings 300s,
+	// 180s and 60s before the deadline pin the clock; at 1500s the raid is
+	// banished.
 	clock := raidEventTimer("Coirnav — event clock",
-		lit("I call upon the power imbued to me by Povar!"), 900,
+		lit("I call upon the power imbued to me by Povar!"), 1500,
 		ExtraPattern{Pattern: lit("You will not break the will of the Triumvirate!"), Enabled: true, TimerDurationSecs: 300},
 		ExtraPattern{Pattern: lit("Our power gathers, and your time dwindles."), Enabled: true, TimerDurationSecs: 180},
 		ExtraPattern{Pattern: lit("Your time is nearly spent! Finish what you began."), Enabled: true, TimerDurationSecs: 60},
@@ -102,7 +103,7 @@ func raidPoPWaterEvents() []Trigger {
 	}}
 	clock.WornOffPattern = anyOf("Coirnav, the Avatar of Water, has fallen!", "These waters reject you. Be banished from our domain!")
 	clock.Actions = []Action{
-		{Type: ActionOverlayText, Text: "Coirnav: vapor minions — ice at 3:00, water at 5:00, banish at 15:00", DurationSecs: 8, Color: "#f59e0b"},
+		{Type: ActionOverlayText, Text: "Coirnav: vapor minions — ice at 3:00, water at 5:00, banish at 25:00", DurationSecs: 8, Color: "#f59e0b"},
 		{Type: ActionTextToSpeech, Text: "Vapor adds", Volume: 1.0},
 	}
 	waves := raidEventTimer("Coirnav — next minion wave",

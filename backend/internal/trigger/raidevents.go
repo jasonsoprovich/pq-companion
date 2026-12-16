@@ -135,12 +135,12 @@ func paffaTimers() []Trigger {
 
 // coirnavReinforcementTimer models Coirnav's final phase in the Plane of
 // Water (powater/encounters/Coirnav.lua): once Pwelon, Nrinda and Vamuil
-// are dead, a reinforcement wave spawns every 49s until Coirnav dies or the
-// 15-minute event clock (tracked by the Kill Tracker's Coirnav preset)
-// runs out.
+// are dead, a wave of 15 reinforcements spawns every 72s (25 every 49s
+// before the 2026-12-16 patch) until Coirnav dies or the 25-minute event
+// clock (tracked by the Kill Tracker's Coirnav preset) runs out.
 func coirnavReinforcementTimer() Trigger {
 	t := eventTimer("Coirnav: reinforcements",
-		lit("Water surges, ice fractures and vapor coils through the reef as Coirnav summons"), 49,
+		lit("Water surges, ice fractures and vapor coils through the reef as Coirnav summons"), 72,
 		anyOf("Coirnav, the Avatar of Water, has fallen!", "These waters reject you. Be banished from our domain!"))
 	t.TimerRepeat = true
 	t.TimerRepeatMax = 30

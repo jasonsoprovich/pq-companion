@@ -450,20 +450,52 @@ func TestCoirnavClockAndSync(t *testing.T) {
 	if got.Count != 0 || got.ClockStartedAt != t0.Unix() {
 		t.Fatalf("after start: %+v", got)
 	}
-	// The 12-minute warning pins the clock even if the start was missed.
-	at := t0.Add(13 * time.Minute)
+	// The 22-minute warning pins the clock even if the start was missed.
+	at := t0.Add(23 * time.Minute)
 	e.HandleLine(at, `Ice spreads across the reef as vapor coils around Coirnav's towering form. His voice rolls through the depths. "Our power gathers, and your time dwindles. Struggle against the currents!"`)
-	if got := countOf(e, c.Def.ID).ClockStartedAt; got != at.Add(-720*time.Second).Unix() {
+	if got := countOf(e, c.Def.ID).ClockStartedAt; got != at.Add(-1320*time.Second).Unix() {
 		t.Fatalf("clock after warning 2 = %d", got)
 	}
 	// The first warning names all three gods; it must not reset or restart at 0.
 	e.HandleLine(at, `The waters churn as three voices rise as one through Coirnav, echoing throughout the reef. "The powers of Povar, E`+"`"+`ci and Tarew Marr are bound within me. You will not break the will of the Triumvirate!"`)
-	if got := countOf(e, c.Def.ID).ClockStartedAt; got != at.Add(-600*time.Second).Unix() {
+	if got := countOf(e, c.Def.ID).ClockStartedAt; got != at.Add(-1200*time.Second).Unix() {
 		t.Fatalf("clock after warning 1 = %d", got)
 	}
 	e.HandleLine(at, "The currents wrench across the reef as Pwelon, Nrinda and Vamuil gather before Coirnav.")
 	if got := countOf(e, c.Def.ID).Count; got != 75 {
 		t.Fatalf("count after miniboss line = %d", got)
+	}
+}
+
+func TestCoirnavUpgradesStaleClock(t *testing.T) {
+	s := openTestStore(t)
+	e := NewEngine(s, nil)
+	cs := installOne(t, e, "coirnav")
+	// Rewind to the 15-minute clock pre-2026-12-16 builds installed.
+	old := cs[0].Def
+	clock := *old.Clock
+	clock.DurationSecs = 900
+	clock.Marks = coirnavMarks(900)
+	old.Clock = &clock
+	if _, err := e.Update(old); err != nil {
+		t.Fatal(err)
+	}
+	got := countOf(NewEngine(s, nil), cs[0].Def.ID).Def.Clock
+	want := coirnavPreset().Counters[0].Clock
+	if !sameClockTimings(*got, *want) {
+		t.Fatalf("clock not upgraded: %+v", got)
+	}
+
+	// A clock the user retimed is theirs to keep.
+	custom := countOf(NewEngine(s, nil), cs[0].Def.ID).Def
+	c2 := *custom.Clock
+	c2.DurationSecs = 1000
+	custom.Clock = &c2
+	if _, err := e.Update(custom); err != nil {
+		t.Fatal(err)
+	}
+	if got := countOf(NewEngine(s, nil), cs[0].Def.ID).Def.Clock.DurationSecs; got != 1000 {
+		t.Fatalf("user clock overwritten: %d", got)
 	}
 }
 

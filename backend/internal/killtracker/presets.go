@@ -65,12 +65,36 @@ var stalePresetPatterns = map[string]map[string]bool{
 	},
 }
 
-// upgradePresetDef refreshes stale preset patterns in an installed counter.
-// It matches the counter to its preset counter by name and reports whether
-// anything changed.
+// stalePresetClockTimings lists, per preset, clock timings that older builds
+// installed before the server changed an encounter's clock. An installed
+// clock whose duration and mark offsets still equal one of these takes the
+// current preset's timings; a clock the user retimed is left alone.
+var stalePresetClockTimings = map[string][]Clock{
+	// Quests 2026-12-03: Coirnav's event window went from 900s to 1500s.
+	"coirnav": {{DurationSecs: 900, Marks: coirnavMarks(900)}},
+}
+
+// sameClockTimings reports whether a and b have the same duration and the
+// same mark offsets in order.
+func sameClockTimings(a, b Clock) bool {
+	if a.DurationSecs != b.DurationSecs || len(a.Marks) != len(b.Marks) {
+		return false
+	}
+	for i := range a.Marks {
+		if a.Marks[i].AtSecs != b.Marks[i].AtSecs {
+			return false
+		}
+	}
+	return true
+}
+
+// upgradePresetDef refreshes stale preset patterns and clock timings in an
+// installed counter. It matches the counter to its preset counter by name and
+// reports whether anything changed.
 func upgradePresetDef(def CounterDef) (CounterDef, bool) {
 	stale := stalePresetPatterns[def.Preset]
-	if stale == nil {
+	staleClocks := stalePresetClockTimings[def.Preset]
+	if stale == nil && staleClocks == nil {
 		return def, false
 	}
 	p, _ := presetByKey(def.Preset)
@@ -117,6 +141,18 @@ func upgradePresetDef(def CounterDef) (CounterDef, bool) {
 			clock.StopPatterns = append([]string(nil), clock.StopPatterns...)
 			for i := range clock.StopPatterns {
 				swap(&clock.StopPatterns[i], cur.Clock.StopPatterns[i])
+			}
+		}
+		for _, old := range staleClocks {
+			if sameClockTimings(clock, old) && !sameClockTimings(clock, *cur.Clock) &&
+				len(clock.Marks) == len(cur.Clock.Marks) {
+				clock.DurationSecs = cur.Clock.DurationSecs
+				clock.Marks = append([]ClockMark(nil), clock.Marks...)
+				for i := range clock.Marks {
+					clock.Marks[i].AtSecs = cur.Clock.Marks[i].AtSecs
+				}
+				changed = true
+				break
 			}
 		}
 		def.Clock = &clock
@@ -255,16 +291,17 @@ func bertoxPreset() Preset {
 
 // coirnavPreset models Coirnav in the Plane of Water
 // (powater/encounters/Coirnav.lua): killing the Guardian starts a hard
-// 15-minute deadline for the whole event. Three timed waves (0s, 180s, 300s)
-// of 25 vapor/ice/water fiends each — all 75 must die before Pwelon, Nrinda
-// and Vamuil are summoned. Time warnings land at 10, 12 and 14 minutes.
+// 25-minute deadline for the whole event (15 before the 2026-12-16 patch).
+// Three timed waves (0s, 180s, 300s) of 25 vapor/ice/water fiends each — all
+// 75 must die before Pwelon, Nrinda and Vamuil are summoned. Time warnings
+// land 5, 3 and 1 minutes before the deadline (20, 22 and 24 minutes).
 func coirnavPreset() Preset {
 	return Preset{
 		Key:  "coirnav",
 		Name: "Coirnav",
 		Zone: "Plane of Water",
 		Description: "The 75 fiends that unlock Pwelon, Nrinda and Vamuil, and the hard " +
-			"15-minute event clock (resynced from each wave shout and time warning).",
+			"25-minute event clock (resynced from each wave shout and time warning).",
 		Counters: []CounterDef{
 			{
 				Name:          "Fiends",
@@ -284,15 +321,8 @@ func coirnavPreset() Preset {
 				ResetPattern: regexp.QuoteMeta("imbued to me by Povar!"),
 				Clock: &Clock{
 					Label:        "Event time left",
-					DurationSecs: 900,
-					Marks: []ClockMark{
-						{Pattern: regexp.QuoteMeta("imbued to me by Povar!"), AtSecs: 0},
-						{Pattern: regexp.QuoteMeta("imbued to me by E`ci!"), AtSecs: 180},
-						{Pattern: regexp.QuoteMeta("imbued to me by Tarew Marr!"), AtSecs: 300},
-						{Pattern: regexp.QuoteMeta("The powers of Povar, E`ci and Tarew Marr are bound within me"), AtSecs: 600},
-						{Pattern: regexp.QuoteMeta("Our power gathers, and your time dwindles"), AtSecs: 720},
-						{Pattern: regexp.QuoteMeta("Your time is nearly spent! Finish what you began"), AtSecs: 840},
-					},
+					DurationSecs: 1500,
+					Marks:        coirnavMarks(1500),
 					StopPatterns: []string{
 						regexp.QuoteMeta("These waters reject you. Be banished from our domain!"),
 						regexp.QuoteMeta("Coirnav, the Avatar of Water, has fallen!"),
@@ -301,6 +331,20 @@ func coirnavPreset() Preset {
 				AlertOverlay: true,
 			},
 		},
+	}
+}
+
+// coirnavMarks returns the Coirnav clock marks for an event of eventSecs:
+// the three wave shouts at fixed offsets, and the three time warnings 300s,
+// 180s and 60s before the deadline.
+func coirnavMarks(eventSecs int) []ClockMark {
+	return []ClockMark{
+		{Pattern: regexp.QuoteMeta("imbued to me by Povar!"), AtSecs: 0},
+		{Pattern: regexp.QuoteMeta("imbued to me by E`ci!"), AtSecs: 180},
+		{Pattern: regexp.QuoteMeta("imbued to me by Tarew Marr!"), AtSecs: 300},
+		{Pattern: regexp.QuoteMeta("The powers of Povar, E`ci and Tarew Marr are bound within me"), AtSecs: eventSecs - 300},
+		{Pattern: regexp.QuoteMeta("Our power gathers, and your time dwindles"), AtSecs: eventSecs - 180},
+		{Pattern: regexp.QuoteMeta("Your time is nearly spent! Finish what you began"), AtSecs: eventSecs - 60},
 	}
 }
 
