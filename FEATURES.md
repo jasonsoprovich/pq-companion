@@ -2543,6 +2543,21 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.9 — Dec 16 patch data, click-through chat links
+
+- **Dec 16 Quarm patch data** — Time P1–P3 catch-up, themed and
+  Elemental armor rolls; Xegony mini / Rathe Councilmen gear rolls;
+  Avatar essence; Air bow staff 12%; Blade of War ~50%; Peachy
+  D'Vicci gift boxes as quest rewards.
+- **One-hour click buffs** — seven items' clicks get a flat 3600s
+  timer when the item is carried.
+- **Chat Windows: click-through links + dim on hover** — item links
+  stay clickable in click-through mode; optional per-window dim
+  (5–90%) while the cursor is over a click-through window.
+- **Fixes** — Coirnav 25-min clock / 72s reinforcements (installed
+  Kill Tracker counters upgrade); Hedge and Keeper are bonus flag
+  steps; item links no longer switch off mid-raid.
+
 ## v1.0.8 — /con colors, Your DoTs, Zeal tags, recharm fix
 
 - **Chat Windows: /con colors** — by level like the game (Zeal target level,
