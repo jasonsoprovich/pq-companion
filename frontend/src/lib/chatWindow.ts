@@ -307,8 +307,12 @@ export function selfColor(def: ChatWindowDef): string | null {
 
 // A line's text color: a keep rule's highlight, then your own color for
 // lines you sent, then the channel color.
+// Rampage, flurry, enrage and frenzy lines, red like the game's.
+export const NPC_ALERT_COLOR = '#f87171'
+
 export function lineColor(def: ChatWindowDef, l: ChatLine): string {
   if (l.color) return l.color
+  if (l.alert) return NPC_ALERT_COLOR
   if (l.con && conStyle(def) !== 'off') return CON_HEX[l.con]
   if (l.direction === 'out') {
     const own = selfColor(def)

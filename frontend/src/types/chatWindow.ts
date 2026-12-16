@@ -109,6 +109,8 @@ export interface ChatLine {
   color?: string
   // A /con line's con color, when the NPC's level is known.
   con?: ChatConColor
+  // An NPC's rampage, flurry, enrage or frenzy: red, like the game.
+  alert?: boolean
   // Item links from Zeal's pipe chat. start is a UTF-16 offset into message
   // for chat lines, into text for other lines.
   links?: ChatItemLink[]

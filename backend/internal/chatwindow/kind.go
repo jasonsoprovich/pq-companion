@@ -124,6 +124,13 @@ var (
 		`|.+ lets loose a piercing blast\.)$`)
 	reExp  = regexp.MustCompile(`^You gain(?:ed)? (?:raid |party |group )?experience`)
 	reCamp = regexp.MustCompile(`^It will take (?:you )?about \d+ (?:more )?seconds to prepare your camp\.$`)
+	// NPC special attacks, red in the game: "X goes on a RAMPAGE against
+	// Y!", "X executes a FLURRY of attacks on Y!", "X has become ENRAGED.",
+	// "X goes into a berserker frenzy!", "X is no longer enraged.".
+	reNPCAlert = regexp.MustCompile(`^.+ (?:goes on a (?:WILD )?RAMPAGE\b.*!` +
+		`|executes a FLURRY of attacks on .+!` +
+		`|has become ENRAGED\.|is no longer enraged\.` +
+		`|goes into a berserker frenzy!)$`)
 	// The client's save notice ("Osui saved.").
 	reSaved = regexp.MustCompile(`^[A-Z][a-z]+ saved\.$`)
 	// A guild MOTD logs as "Name - text" with no prefix.
@@ -382,6 +389,9 @@ func classifyKindEvent(msg string) (string, *logparser.LogEvent) {
 	}
 	if reOtherCast.MatchString(msg) || reSpellChatter.MatchString(msg) {
 		return KindSpells, nil
+	}
+	if reNPCAlert.MatchString(msg) {
+		return KindCombat, nil
 	}
 	if ev, ok := logparser.ClassifyMessage(msg); ok {
 		if d, ok := ev.Data.(logparser.CombatHitData); ok && d.Skill == "dot" {

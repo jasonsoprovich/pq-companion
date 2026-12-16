@@ -243,6 +243,9 @@ type Line struct {
 	// Con is a /con line's con color (ConGreen, …), when the NPC's level
 	// is known.
 	Con string `json:"con,omitempty"`
+	// Alert marks an NPC's rampage, flurry, enrage or frenzy, which the
+	// game shows in red. Display only.
+	Alert bool `json:"alert,omitempty"`
 	// Links are item links from Zeal's pipe chat. Start is a UTF-16 offset
 	// into Message for chat lines, into Text otherwise.
 	Links []chatlink.Link `json:"links,omitempty"`
