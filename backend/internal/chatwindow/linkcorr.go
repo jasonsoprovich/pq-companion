@@ -23,7 +23,9 @@ import (
 //   - Whenever pairing becomes uncertain (an orphan or pipe entry expires
 //     unpaired, or the buffer overflows) the key is poisoned: its lines
 //     stay plain until the next resync (zone change, character switch,
-//     replay, pipe reconnect). A wrong item is worse than no link.
+//     replay, pipe reconnect). A wrong item is worse than no link. Past
+//     poisonCap keys the oldest poison is forgotten, so a long fight can't
+//     turn every link off.
 const (
 	linkHold      = 300 * time.Millisecond
 	linkRetention = 15 * time.Second
@@ -48,11 +50,10 @@ type linkCorrelator struct {
 	pipe     []pipeEntry
 	orphans  []orphan
 	poisoned map[string]bool
-	// off disables pairing until the next reset (the poison set grew past
-	// poisonCap).
-	off      bool
-	lastPipe time.Time
-	gen      int64
+	// poisonOrder is poisoned's keys, oldest first, for eviction.
+	poisonOrder []string
+	lastPipe    time.Time
+	gen         int64
 }
 
 func newLinkCorrelator() *linkCorrelator {
@@ -62,7 +63,7 @@ func newLinkCorrelator() *linkCorrelator {
 func (c *linkCorrelator) reset() {
 	c.pipe, c.orphans = nil, nil
 	c.poisoned = map[string]bool{}
-	c.off = false
+	c.poisonOrder = nil
 	c.lastPipe = time.Time{}
 	c.gen++
 }
@@ -74,19 +75,22 @@ func (c *linkCorrelator) live(now time.Time) bool {
 }
 
 // active reports whether pairing runs at all: pipe chat seen since the last
-// reset, and not switched off.
-func (c *linkCorrelator) active() bool { return !c.lastPipe.IsZero() && !c.off }
+// reset.
+func (c *linkCorrelator) active() bool { return !c.lastPipe.IsZero() }
 
 func (c *linkCorrelator) poison(key, why string) {
 	if c.poisoned[key] {
 		return
 	}
 	c.poisoned[key] = true
+	c.poisonOrder = append(c.poisonOrder, key)
 	slog.Debug("chatwindow: item link pairing uncertain, key left plain", "why", why, "key", key)
-	if len(c.poisoned) > poisonCap {
-		c.off = true
-		c.pipe, c.orphans = nil, nil
-		return
+	if len(c.poisonOrder) > poisonCap {
+		drop := len(c.poisonOrder) - poisonCap
+		for _, k := range c.poisonOrder[:drop] {
+			delete(c.poisoned, k)
+		}
+		c.poisonOrder = append([]string(nil), c.poisonOrder[drop:]...)
 	}
 	c.pipe = filterPipe(c.pipe, func(p pipeEntry) bool { return p.key != key })
 	c.orphans = filterOrphans(c.orphans, func(o orphan) bool { return o.key != key })
@@ -105,7 +109,7 @@ func (c *linkCorrelator) expire(now time.Time) {
 func (c *linkCorrelator) addPipe(key string, links []chatlink.Link, now time.Time) {
 	c.lastPipe = now
 	c.expire(now)
-	if c.off || c.poisoned[key] {
+	if c.poisoned[key] {
 		return
 	}
 	for i, o := range c.orphans {
@@ -122,10 +126,10 @@ func (c *linkCorrelator) addPipe(key string, links []chatlink.Link, now time.Tim
 }
 
 // take pairs a log line: settled is false when no pipe entry is there yet.
-// A poisoned key (or pairing switched off) settles with no links.
+// A poisoned key settles with no links.
 func (c *linkCorrelator) take(key string, now time.Time) (links []chatlink.Link, settled bool) {
 	c.expire(now)
-	if c.off || c.poisoned[key] {
+	if c.poisoned[key] {
 		return nil, true
 	}
 	for i, p := range c.pipe {
@@ -139,7 +143,7 @@ func (c *linkCorrelator) take(key string, now time.Time) (links []chatlink.Link,
 
 // addOrphan remembers a log line released without its pipe line.
 func (c *linkCorrelator) addOrphan(key string, now time.Time) {
-	if c.off || c.poisoned[key] {
+	if c.poisoned[key] {
 		return
 	}
 	c.orphans = append(c.orphans, orphan{key: key, at: now})
@@ -177,7 +181,10 @@ var reNamedSlot = regexp.MustCompile(`^(?:You tell|\S+ tells) \S+:(\d+), `)
 // linkKey is the pairing key for a line built from raw.
 func linkKey(raw string, l Line) string {
 	if !l.isChat() {
-		return "o|" + l.Text
+		// Zeal's pipe sends other players' melee as "X hits Y for 43"; the
+		// log adds " points of damage.". Unpaired, each hit poisoned a key
+		// and held up the lines behind it.
+		return "o|" + strings.TrimSuffix(l.Text, " points of damage.")
 	}
 	ch := l.Channel
 	if m := reNamedSlot.FindStringSubmatch(raw); m != nil {

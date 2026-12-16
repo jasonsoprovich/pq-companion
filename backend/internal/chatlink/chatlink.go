@@ -1,12 +1,18 @@
 // Package chatlink reads item links out of Zeal's pipe chat text.
 //
-// The game marks an item link as 0x12, one digit, the 6-digit item id, the
-// item name, 0x12. Zeal's pipe (type 0) sends the chat line with the
-// non-printable bytes dropped, so a link arrives as "0001746Crown of
-// Narandi": seven digits glued to the name, with no end marker. The log has
-// the same line with the digits gone. A candidate only counts as a link when
-// the database name for its id follows the digits exactly, so numbers players
-// type stay text.
+// The game marks an item link as 0x12, a 7-character code (one digit, then
+// the item id in six characters), the link text, 0x12. Zeal's pipe (type 0)
+// sends the chat line with the non-printable bytes dropped, so a link arrives
+// as "0001746Crown of Narandi": the code glued to the text, with no end
+// marker. The log has the same line with the code gone. Some links pad the
+// id with trailing spaces instead of leading zeros ("016355 Ornate Silk Robe
+// Pattern"), and some carry text that is not the item's name (raid macros
+// color a target name by wrapping it in a link to some unrelated item).
+//
+// A code only counts as a link when the database name for its id follows it
+// exactly, so numbers players type stay text. A code for a real item whose
+// text is something else is still removed from the plain text, so the line
+// matches its log copy, but gets no link: the text's end is unknown.
 package chatlink
 
 import (
@@ -28,25 +34,43 @@ type Link struct {
 // NameFunc returns an item's database name.
 type NameFunc func(id int) (string, bool)
 
-// HasCandidate reports whether text has a run of at least seven digits, the
-// cheap pre-check before Parse.
+// HasCandidate reports whether text may hold a link code, the cheap
+// pre-check before Parse.
 func HasCandidate(text string) bool {
-	run := 0
-	for i := 0; i < len(text); i++ {
-		if c := text[i]; c >= '0' && c <= '9' {
-			run++
-			if run >= 7 {
-				return true
-			}
-		} else {
-			run = 0
+	for i := 0; i+7 <= len(text); i++ {
+		if _, ok := codeAt(text, i); ok {
+			return true
 		}
 	}
 	return false
 }
 
-// Parse returns text with every confirmed link's digits removed, and the
-// links. Text without a confirmed link comes back unchanged with nil links.
+// codeAt reads a link code starting at text[i]: a digit, then six
+// characters holding the id as digits with optional trailing spaces. The
+// code must not follow a digit.
+func codeAt(text string, i int) (id int, ok bool) {
+	if i+7 > len(text) || !isDigit(text[i]) || (i > 0 && isDigit(text[i-1])) {
+		return 0, false
+	}
+	f := text[i+1 : i+7]
+	n := 0
+	for n < len(f) && isDigit(f[n]) {
+		n++
+	}
+	if n == 0 {
+		return 0, false
+	}
+	for j := n; j < len(f); j++ {
+		if f[j] != ' ' {
+			return 0, false
+		}
+	}
+	id, err := strconv.Atoi(f[:n])
+	return id, err == nil
+}
+
+// Parse returns text with every link code removed, and the links. Text
+// without a code for a known item comes back unchanged with nil links.
 func Parse(text string, name NameFunc) (string, []Link) {
 	if !HasCandidate(text) {
 		return text, nil
@@ -56,13 +80,13 @@ func Parse(text string, name NameFunc) (string, []Link) {
 	units := 0 // UTF-16 length of out
 	last := 0  // bytes of text copied to out so far
 	for i := 0; i+7 <= len(text); {
-		if !allDigits(text[i:i+7]) || (i > 0 && isDigit(text[i-1])) {
+		id, ok := codeAt(text, i)
+		if !ok {
 			i++
 			continue
 		}
-		id, _ := strconv.Atoi(text[i+1 : i+7])
 		n, ok := name(id)
-		if !ok || n == "" || len(text)-(i+7) < len(n) || text[i+7:i+7+len(n)] != n {
+		if !ok || n == "" {
 			i++
 			continue
 		}
@@ -71,13 +95,20 @@ func Parse(text string, name NameFunc) (string, []Link) {
 		}
 		units += utf16Len(text[last:i])
 		out = append(out, text[last:i]...)
+		i += 7
+		last = i
+		if len(text)-i < len(n) || text[i:i+len(n)] != n {
+			// A known item's code with other text after it: drop the
+			// code only.
+			continue
+		}
 		links = append(links, Link{ItemID: id, Name: n, Start: units})
 		out = append(out, n...)
 		units += utf16Len(n)
-		i += 7 + len(n)
+		i += len(n)
 		last = i
 	}
-	if links == nil {
+	if out == nil {
 		return text, nil
 	}
 	out = append(out, text[last:]...)
@@ -85,15 +116,6 @@ func Parse(text string, name NameFunc) (string, []Link) {
 }
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
-
-func allDigits(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if !isDigit(s[i]) {
-			return false
-		}
-	}
-	return true
-}
 
 func utf16Len(s string) int {
 	n := 0

@@ -12,6 +12,8 @@ var linkNames = map[int]string{
 	10037: "Diamond",
 	10028: "Peridot",
 	1746:  "Crown of Narandi",
+	25981: "Ornate Greatblade",
+	11162: "Naylie the Gnome Reporter Doll",
 }
 
 func linkLookup(id int) (string, bool) { n, ok := linkNames[id]; return n, ok }
@@ -255,4 +257,54 @@ func TestLinkUnshownLineNotHeld(t *testing.T) {
 	if len(e.links.pipe) != 0 {
 		t.Fatalf("pipe buffer %d, want 0", len(e.links.pipe))
 	}
+}
+
+// 12-14 PoFire/PoWater: the pipe sends others' melee as "X hits Y for 43"
+// while the log adds " points of damage.". The pair must hold, or every hit
+// poisons a key and holds up the lines behind it.
+func TestLinkOthersMeleePairs(t *testing.T) {
+	e, id, _ := newLinkEngine(t)
+	e.AddPipeChat("Osui", "Darkclaw hits a flame lordling for 43")
+	e.HandleLine(t0, "Darkclaw hits a flame lordling for 43 points of damage.")
+	if len(e.held) != 0 || len(e.links.pipe) != 0 || len(e.links.orphans) != 0 {
+		t.Fatalf("held %d pipe %d orphans %d, want all 0",
+			len(e.held), len(e.links.pipe), len(e.links.orphans))
+	}
+	expect(t, e, id, "Darkclaw hits a flame lordling for 43 points of damage.")
+}
+
+// Space-padded link codes link; raid-macro codes wrapped around a target
+// name pair without a link.
+func TestLinkPaddedAndMacroCodes(t *testing.T) {
+	e, id, _ := newLinkEngine(t)
+	e.AddPipeChat("Osui", "Darkclaw tells the guild, 'Grats Hakammer on 025981 Ornate Greatblade, 3 bids'")
+	e.AddPipeChat("Osui", "Hamfiend tells the raid, '<< ASSIST ME -- 011162 a jopal hunter  >>'")
+	e.HandleLine(t0, "Darkclaw tells the guild, 'Grats Hakammer on Ornate Greatblade, 3 bids'")
+	e.HandleLine(t0, "Hamfiend tells the raid, '<< ASSIST ME -- a jopal hunter  >>'")
+	if len(e.links.poisoned) != 0 || len(e.links.pipe) != 0 {
+		t.Fatalf("poisoned %d pipe %d, want 0", len(e.links.poisoned), len(e.links.pipe))
+	}
+	expect(t, e, id,
+		"Darkclaw tells the guild, 'Grats Hakammer on Ornate Greatblade, 3 bids' [25981@18]",
+		"Hamfiend tells the raid, '<< ASSIST ME -- a jopal hunter  >>'")
+}
+
+// Past poisonCap the oldest poison is forgotten; links keep working (they
+// used to switch off for the rest of the zone).
+func TestLinkPoisonCapKeepsLinking(t *testing.T) {
+	e, id, now := newLinkEngine(t)
+	for i := 0; i < poisonCap+10; i++ {
+		e.links.poison(fmt.Sprintf("o|junk %d", i), "test")
+	}
+	if len(e.links.poisoned) != poisonCap || len(e.links.poisonOrder) != poisonCap {
+		t.Fatalf("poisoned %d order %d, want %d",
+			len(e.links.poisoned), len(e.links.poisonOrder), poisonCap)
+	}
+	if e.links.poisoned["o|junk 0"] || !e.links.poisoned[fmt.Sprintf("o|junk %d", poisonCap+9)] {
+		t.Fatal("eviction should drop the oldest keys")
+	}
+	*now = now.Add(time.Second)
+	e.AddPipeChat("Osui", "Bob says, '0010037Diamond'")
+	e.HandleLine(t0, "Bob says, 'Diamond'")
+	expect(t, e, id, "Bob says, 'Diamond' [10037@0]")
 }
