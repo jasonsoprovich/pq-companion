@@ -23,7 +23,6 @@ func lineFromLog(ts time.Time, msg, self string, kc *kindClassifier) Line {
 		c := kc.classifyLine(l.TS, self, msg)
 		l.Kind, l.Who, l.Con = c.kind, c.who, c.con
 	}
-	l.Alert = reNPCAlert.MatchString(msg)
 	return l
 }
 

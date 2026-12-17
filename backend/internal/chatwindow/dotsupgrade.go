@@ -32,3 +32,28 @@ func addDoTKind(def *WindowDef) bool {
 	}
 	return changed
 }
+
+// addAlertKind upgrades a definition saved before NPC alerts (rampage,
+// flurry, enrage, frenzy) had their own kind (they were misc lines then):
+// wherever it picked misc, it now picks the alerts too. Their color isn't
+// copied from misc, so they show in the alerts red. Reports whether
+// anything changed.
+func addAlertKind(def *WindowDef) bool {
+	changed := false
+	src := &def.Sources
+	if len(src.OtherKinds) > 0 && slices.Contains(src.OtherKinds, KindMisc) &&
+		!slices.Contains(src.OtherKinds, KindAlerts) {
+		src.OtherKinds = append(src.OtherKinds, KindAlerts)
+		changed = true
+	}
+	misc, alerts := OtherKey(KindMisc), OtherKey(KindAlerts)
+	for i := range def.Appearance.Tabs {
+		t := &def.Appearance.Tabs[i]
+		at := slices.Index(t.Sources, misc)
+		if at >= 0 && !slices.Contains(t.Sources, alerts) {
+			t.Sources = slices.Insert(t.Sources, at, alerts)
+			changed = true
+		}
+	}
+	return changed
+}

@@ -54,7 +54,10 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
-	return s.upgradeOnce("dots_kind", addDoTKind)
+	if err := s.upgradeOnce("dots_kind", addDoTKind); err != nil {
+		return err
+	}
+	return s.upgradeOnce("alerts_kind", addAlertKind)
 }
 
 // upgradeOnce runs fn over every stored definition, the first time only:

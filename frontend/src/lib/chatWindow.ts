@@ -38,6 +38,7 @@ export function isStandardChannel(key: string): boolean {
 export const OTHER_KINDS: { kind: ChatLineKind; label: string; hint: string }[] = [
   { kind: 'system', label: 'System', hint: 'Zoning, MOTDs, camping, experience' },
   { kind: 'combat', label: 'Combat', hint: 'Hits, misses, deaths' },
+  { kind: 'alerts', label: 'NPC alerts', hint: 'Rampage, flurry, enrage and frenzy' },
   { kind: 'dots', label: 'Your DoTs', hint: 'Your own damage-over-time ticks' },
   { kind: 'spells', label: 'Spells', hint: 'Casts, landings, fades, heals' },
   { kind: 'loot', label: 'Loot', hint: 'Looting and coin' },
@@ -135,6 +136,8 @@ export const DEFAULT_CHANNEL_COLORS: Record<string, string> = {
   // Like EQ's MOTD yellow. Other kinds default to the Other gray.
   'other:system': '#facc15',
   'other:dots': '#c084fc',
+  // Red, like the game's rampage and enrage lines.
+  'other:alerts': '#f87171',
 }
 
 export function capitalize(s: string): string {
@@ -307,12 +310,8 @@ export function selfColor(def: ChatWindowDef): string | null {
 
 // A line's text color: a keep rule's highlight, then your own color for
 // lines you sent, then the channel color.
-// Rampage, flurry, enrage and frenzy lines, red like the game's.
-export const NPC_ALERT_COLOR = '#f87171'
-
 export function lineColor(def: ChatWindowDef, l: ChatLine): string {
   if (l.color) return l.color
-  if (l.alert) return NPC_ALERT_COLOR
   if (l.con && conStyle(def) !== 'off') return CON_HEX[l.con]
   if (l.direction === 'out') {
     const own = selfColor(def)
@@ -415,7 +414,7 @@ export function presetDef(preset: ChatPreset): ChatWindowDef {
             },
             { id: 'guild', name: 'Guild', sources: ['guild'] },
             { id: 'channels', name: 'Channels', sources: [NAMED_WILDCARD] },
-            { id: 'combat', name: 'Combat', sources: ['other:combat', 'other:dots', 'other:spells', 'other:misc'], quiet: true },
+            { id: 'combat', name: 'Combat', sources: ['other:combat', 'other:alerts', 'other:dots', 'other:spells', 'other:misc'], quiet: true },
           ],
         },
         max_lines: 500,

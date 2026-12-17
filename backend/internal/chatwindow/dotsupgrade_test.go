@@ -90,3 +90,34 @@ func TestAllKindsStayAll(t *testing.T) {
 		t.Errorf("all-kinds window changed: %v", def.Sources.OtherKinds)
 	}
 }
+
+func TestAddAlertKind(t *testing.T) {
+	def := WindowDef{
+		Sources: Sources{Other: true, OtherKinds: []string{KindSystem, KindMisc}},
+		Appearance: Appearance{
+			ChannelColors: map[string]string{"other:misc": "#888888"},
+			Tabs: []Tab{
+				{ID: "a", Name: "Misc", Sources: []string{"other:combat", "other:misc"}},
+				{ID: "b", Name: "Combat", Sources: []string{"other:combat"}},
+			},
+		},
+	}
+	if !addAlertKind(&def) {
+		t.Fatal("no change")
+	}
+	got := fmt.Sprintf("%v %v %v %q", def.Sources.OtherKinds, def.Appearance.Tabs[0].Sources,
+		def.Appearance.Tabs[1].Sources, def.Appearance.ChannelColors["other:alerts"])
+	want := `[system misc alerts] [other:combat other:alerts other:misc] [other:combat] ""`
+	if got != want {
+		t.Fatalf("upgraded: %s, want %s", got, want)
+	}
+	if addAlertKind(&def) {
+		t.Error("second run changed it")
+	}
+
+	// A window taking every kind (OtherKinds empty) gets them already.
+	all := WindowDef{Sources: Sources{Other: true}}
+	if addAlertKind(&all) || len(all.Sources.OtherKinds) != 0 {
+		t.Errorf("all kinds: %v", all.Sources.OtherKinds)
+	}
+}

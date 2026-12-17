@@ -13,6 +13,10 @@ import (
 const (
 	KindSystem = "system"
 	KindCombat = "combat"
+	// KindAlerts is an NPC's rampage, flurry, enrage or frenzy, which the
+	// game shows in red: its own kind so a window can take them without
+	// the rest of combat.
+	KindAlerts = "alerts"
 	// KindDoTs is your own DoT ticks ("a gnoll has taken 48 damage from
 	// your Asphyxiate."); the client logs nobody else's.
 	KindDoTs   = "dots"
@@ -26,10 +30,10 @@ const (
 )
 
 // Kinds lists every kind in display order.
-var Kinds = []string{KindSystem, KindCombat, KindDoTs, KindSpells, KindLoot, KindZeal, KindMisc}
+var Kinds = []string{KindSystem, KindCombat, KindAlerts, KindDoTs, KindSpells, KindLoot, KindZeal, KindMisc}
 
 var knownKinds = map[string]bool{
-	KindSystem: true, KindCombat: true, KindDoTs: true, KindSpells: true,
+	KindSystem: true, KindCombat: true, KindAlerts: true, KindDoTs: true, KindSpells: true,
 	KindLoot: true, KindZeal: true, KindMisc: true,
 }
 
@@ -391,7 +395,7 @@ func classifyKindEvent(msg string) (string, *logparser.LogEvent) {
 		return KindSpells, nil
 	}
 	if reNPCAlert.MatchString(msg) {
-		return KindCombat, nil
+		return KindAlerts, nil
 	}
 	if ev, ok := logparser.ClassifyMessage(msg); ok {
 		if d, ok := ev.Data.(logparser.CombatHitData); ok && d.Skill == "dot" {

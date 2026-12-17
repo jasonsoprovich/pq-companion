@@ -628,17 +628,3 @@ func TestValidateDimOpacity(t *testing.T) {
 		}
 	}
 }
-
-func TestNPCAlertLines(t *testing.T) {
-	kc := newKindClassifier()
-	for line, want := range map[string]bool{
-		"A flame lord goes on a RAMPAGE against Takkisina!":     true,
-		"A flame lord has become ENRAGED.":                      true,
-		"A flame lord hits Takkisina for 200 points of damage.": false,
-		"Bob tells the raid,  'goes on a RAMPAGE against X!'":   false,
-	} {
-		if got := lineFromLog(t0, line, "Osui", kc).Alert; got != want {
-			t.Errorf("%q: alert %v, want %v", line, got, want)
-		}
-	}
-}

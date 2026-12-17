@@ -13,7 +13,7 @@ export interface ChatSources {
   other_who?: ChatLineWho[]
 }
 
-export type ChatLineKind = 'system' | 'combat' | 'dots' | 'spells' | 'loot' | 'zeal' | 'misc'
+export type ChatLineKind = 'system' | 'combat' | 'alerts' | 'dots' | 'spells' | 'loot' | 'zeal' | 'misc'
 
 // Whose a combat, spell or pet-chatter line is.
 export type ChatLineWho = 'you' | 'pet' | 'others'
@@ -109,8 +109,6 @@ export interface ChatLine {
   color?: string
   // A /con line's con color, when the NPC's level is known.
   con?: ChatConColor
-  // An NPC's rampage, flurry, enrage or frenzy: red, like the game.
-  alert?: boolean
   // Item links from Zeal's pipe chat. start is a UTF-16 offset into message
   // for chat lines, into text for other lines.
   links?: ChatItemLink[]
