@@ -587,6 +587,16 @@ export function AppearanceTab({
             </span>
           </label>
         </div>
+        {a.layout === 'tabs' && (
+          <div className="flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: 'var(--color-border)' }}>
+            <Check
+              checked={!!a.tabs_in_title}
+              onChange={(v) => setA({ tabs_in_title: v || undefined })}
+              label="Tabs in the title bar"
+              hint="Puts the tabs on the title bar’s row, like a web browser, so the window is one row shorter. The window’s name is dropped and the tabs stay up when the title bar fades. In Display-only mode they move back below it."
+            />
+          </div>
+        )}
         {a.layout === 'tabs' && draft.sources.channels.includes('tell') && (
           <div className="flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: 'var(--color-border)' }}>
             <Check

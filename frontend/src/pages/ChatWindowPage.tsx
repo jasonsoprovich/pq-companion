@@ -19,6 +19,12 @@
  *
  * In the tabs layout a tab row sits below the title bar (outside it, since
  * the title bar fades and is hidden in display-only mode); see useChatTabs.
+ * With tabs_in_title the tabs take the title bar's row instead, browser
+ * style, and stay up when the rest of the bar fades; where the bar is
+ * hidden (display-only, a stack) they go back below it.
+ *
+ * Locked click-through, only the title bar's buttons, the tabs, item links
+ * and open menus take the mouse; the rest of the bar passes it to the game.
  * Right-click a tab to mute or unmute it, or to edit the tabs. Muting an
  * automatic tab first turns the automatic tabs into custom ones, so there
  * is something to save the mute on.
@@ -34,6 +40,7 @@ import { useNowMs } from '../hooks/useCustomOverlays'
 import { CollapseToggle, useOverlayCollapse } from '../hooks/useOverlayCollapse'
 import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
+import { useOverlayStack } from '../hooks/overlayStackContext'
 import { DEFAULT_DIM_OPACITY, useDimOnHover } from '../hooks/useDimOnHover'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
@@ -92,6 +99,7 @@ export default function ChatWindowPage(): React.ReactElement {
   const { collapsed, toggleCollapsed, headerRef } = useOverlayCollapse(mode !== 'display-only')
   const chrome = chromeFade || collapsed
   const onDragMouseDown = useWindowDrag()
+  const inStack = !!useOverlayStack()
 
   // Appends go to this window's tabs for unread counts.
   const appendRef = useRef<(lines: ChatLine[], replay: boolean) => void>()
@@ -258,6 +266,31 @@ export default function ChatWindowPage(): React.ReactElement {
     void cw.act(win.def.id, { action: 'appearance', appearance: next })
   }
   const tabFontPx = Math.round(Math.max(10, Math.min(16, 11 * fontScale)))
+  // In display-only mode rowsInteractive is true only while positioning,
+  // which shows the title bar again.
+  const headerHidden = inStack || (mode === 'display-only' && !rowsInteractive)
+  const tabsInTitle = tabs.enabled && !!win?.def.appearance.tabs_in_title && !headerHidden
+  // Faded chrome: the whole title bar, or all of it but the tabs.
+  const fade: React.CSSProperties = {
+    opacity: chrome ? 1 : 0,
+    pointerEvents: chrome ? 'auto' : 'none',
+    transition: 'opacity 0.4s ease',
+  }
+  const tabStrip = (inTitle: boolean): React.ReactNode => (
+    <ChatTabStrip
+      tabs={tabs.tabs}
+      active={tabs.active}
+      unread={tabs.unread}
+      onSelect={tabs.select}
+      onClose={tabs.close}
+      onCloseAllRead={tabs.closeAllRead}
+      onTabMenu={(tab, x, y) => { setMenu(null); setTabMenu({ tab, x, y }) }}
+      fontPx={tabFontPx}
+      interactive={mode !== 'display-only' || !locked}
+      interactionProps={headerInteractionProps}
+      inTitle={inTitle}
+    />
+  )
   const pinCount = win?.state.pins.filter((p) => p.until > now).length ?? 0
 
   return (
@@ -280,7 +313,6 @@ export default function ChatWindowPage(): React.ReactElement {
     >
       <div
         ref={headerRef}
-        {...headerInteractionProps}
         onMouseDown={onDragMouseDown}
         className={`overlay-header ${locked ? 'no-drag' : 'drag-region'}`}
         style={{
@@ -288,35 +320,52 @@ export default function ChatWindowPage(): React.ReactElement {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 6,
-          padding: '5px 8px',
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
-          backgroundColor: 'rgba(255,255,255,0.04)',
+          padding: tabsInTitle ? '2px 8px 2px 3px' : '5px 8px',
+          borderBottom: `1px solid rgba(255,255,255,${chrome || !tabsInTitle ? 0.1 : 0})`,
+          backgroundColor: `rgba(255,255,255,${chrome || !tabsInTitle ? 0.04 : 0})`,
           flexShrink: 0,
           userSelect: 'none',
-          opacity: chrome ? 1 : 0,
-          pointerEvents: chrome ? 'auto' : 'none',
-          transition: 'opacity 0.4s ease',
+          ...(tabsInTitle
+            ? { transition: 'background-color 0.4s ease, border-color 0.4s ease' }
+            : fade),
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-          <MessagesSquare size={11} style={{ color: CHAT_WINDOW_COLOR, flexShrink: 0 }} />
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: 'rgba(255,255,255,0.8)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {win?.def.name || urlName || 'Chat window'}
-          </span>
-          {win && !win.def.enabled && (
+        {tabsInTitle ? (
+          tabStrip(true)
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+            <MessagesSquare size={11} style={{ color: CHAT_WINDOW_COLOR, flexShrink: 0 }} />
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'rgba(255,255,255,0.8)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {win?.def.name || urlName || 'Chat window'}
+            </span>
+            {win && !win.def.enabled && (
+              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>paused</span>
+            )}
+          </div>
+        )}
+        <div
+          {...headerInteractionProps}
+          className="no-drag"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0,
+            ...(tabsInTitle ? fade : {}),
+          }}
+        >
+          {tabsInTitle && win && !win.def.enabled && (
             <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>paused</span>
           )}
-        </div>
-        <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           <CollapseToggle
             collapsed={collapsed}
             onToggle={toggleCollapsed}
@@ -348,22 +397,7 @@ export default function ChatWindowPage(): React.ReactElement {
           linksInteractive={mode !== 'display-only' || !locked}
           linkProps={headerInteractionProps}
           viewKey={tabs.active}
-          between={
-            tabs.enabled && (
-              <ChatTabStrip
-                tabs={tabs.tabs}
-                active={tabs.active}
-                unread={tabs.unread}
-                onSelect={tabs.select}
-                onClose={tabs.close}
-                onCloseAllRead={tabs.closeAllRead}
-                onTabMenu={(tab, x, y) => { setMenu(null); setTabMenu({ tab, x, y }) }}
-                fontPx={tabFontPx}
-                interactive={mode !== 'display-only' || !locked}
-                interactionProps={headerInteractionProps}
-              />
-            )
-          }
+          between={tabs.enabled && !tabsInTitle && tabStrip(false)}
           onDismissPin={(seq) => void dismissChatPin(win.def.id, seq).catch(() => {})}
           onLinkClick={onLinkClick}
           onLineMenu={(line, x, y) =>
@@ -381,6 +415,7 @@ export default function ChatWindowPage(): React.ReactElement {
 
       {menu && (
         <div
+          {...headerInteractionProps}
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
@@ -437,6 +472,7 @@ export default function ChatWindowPage(): React.ReactElement {
 
       {tabMenu && (
         <div
+          {...headerInteractionProps}
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',

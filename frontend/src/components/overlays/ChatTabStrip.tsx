@@ -9,6 +9,11 @@
  * tab is always kept visible. A muted tab never lights up and shows a
  * bell-off icon. Right-clicking a tab (here or in the +N menu) calls
  * onTabMenu, for the page's mute / edit menu.
+ *
+ * interactionProps go on the tabs, the +N button and its menu, not the
+ * row, so a locked click-through window passes the row's empty space to
+ * the game. inTitle fits the strip into the title bar: no rule under it,
+ * and its empty space drags the window like the rest of the bar.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BellOff, X } from 'lucide-react'
@@ -129,6 +134,7 @@ export default function ChatTabStrip({
   fontPx,
   interactive = true,
   interactionProps,
+  inTitle = false,
 }: {
   tabs: ChatTab[]
   active: string
@@ -140,8 +146,9 @@ export default function ChatTabStrip({
   onTabMenu?: (tab: ChatTab, x: number, y: number) => void
   fontPx: number
   interactive?: boolean
-  // Marks the strip as a hot region of a locked click-through window.
+  // Marks the tabs as hot regions of a locked click-through window.
   interactionProps?: InteractionProps
+  inTitle?: boolean
 }): React.ReactElement | null {
   const rowRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
@@ -214,6 +221,7 @@ export default function ChatTabStrip({
     const conv = isConvTab(t.id)
     return (
       <button
+        {...interactionProps}
         key={t.id}
         onClick={() => onSelect(t.id)}
         onAuxClick={(e) => { if (e.button === 1 && conv) { e.preventDefault(); onClose(t.id) } }}
@@ -233,14 +241,13 @@ export default function ChatTabStrip({
 
   return (
     <div
-      {...interactionProps}
       data-chat-tabs
-      className="no-drag"
+      className={inTitle ? undefined : 'no-drag'}
       style={{
         position: 'relative',
-        flexShrink: 0,
-        padding: '3px 5px',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
+        ...(inTitle ? { flex: 1, minWidth: 0 } : { flexShrink: 0 }),
+        padding: inTitle ? 0 : '3px 5px',
+        borderBottom: inTitle ? undefined : '1px solid rgba(255,255,255,0.1)',
         pointerEvents: interactive ? 'auto' : 'none',
       }}
     >
@@ -266,6 +273,7 @@ export default function ChatTabStrip({
         {visible.map(renderTab)}
         {hidden.length > 0 && (
           <button
+            {...interactionProps}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setMenuOpen((o) => !o)}
             title={`${hidden.length} more ${hidden.length === 1 ? 'tab' : 'tabs'}`}
@@ -302,6 +310,7 @@ export default function ChatTabStrip({
       </div>
       {menuOpen && (
         <div
+          {...interactionProps}
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',

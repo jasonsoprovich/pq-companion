@@ -55,6 +55,8 @@ export interface ChatAppearance {
   // Omitted = 'combined'.
   layout?: ChatLayout
   tell_tabs?: boolean
+  // Tabs on the title bar's row, browser style (tabs layout only).
+  tabs_in_title?: boolean
   max_tell_tabs?: number
   // Custom tabs in order; omitted = a tab per source.
   tabs?: ChatTabDef[]

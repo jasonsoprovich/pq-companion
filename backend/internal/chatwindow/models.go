@@ -180,6 +180,9 @@ type Appearance struct {
 	// with at most MaxTellTabs open (0 = DefaultMaxTellTabs).
 	TellTabs    bool `json:"tell_tabs,omitempty"`
 	MaxTellTabs int  `json:"max_tell_tabs,omitempty"`
+	// TabsInTitle puts the tabs on the title bar's row, browser style
+	// (tabs layout only). Display only.
+	TabsInTitle bool `json:"tabs_in_title,omitempty"`
 	// Tabs are the user's own tabs (tabs layout), in order. Empty = one
 	// tab per source, made automatically. Kept when the layout changes, so
 	// switching back and forth doesn't lose them.
