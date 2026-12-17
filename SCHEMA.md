@@ -313,7 +313,7 @@ Codes match the `SpecialAbility` namespace in the Project Quarm EQMacEmu fork
 | 13 | Immune to Mez |
 | 14 | Immune to Charm |
 | 15 | Immune to Stun |
-| 16 | Immune to Snare |
+| 16 | Immune to Snare/Root (one flag blocks both: EQMacEmu `IsImmuneToSpell` checks SE_Root and SE_MovementSpeed) |
 | 17 | Immune to Fear |
 | 18 | Immune to Dispel |
 | 19 | Immune to Melee |

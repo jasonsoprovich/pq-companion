@@ -54,7 +54,7 @@ var specialAbilities = map[int]SpecialAbilityMeta{
 	13: {Name: "Immune to Mez", Description: "Cannot be mesmerized."},
 	14: {Name: "Immune to Charm", Description: "Cannot be charmed by any spell or effect."},
 	15: {Name: "Immune to Stun", Description: "Cannot be stunned."},
-	16: {Name: "Immune to Snare", Description: "Cannot be snared or rooted."},
+	16: {Name: "Immune to Snare/Root", Description: "Cannot be snared or rooted: the server blocks any spell with a root or movement-speed effect. In game: \"Your target is immune to changes in its run speed.\""},
 	17: {Name: "Immune to Fear", Description: "Cannot be feared."},
 	18: {Name: "Immune to Dispel", Description: "Buffs and effects cannot be removed by dispel spells."},
 	19: {Name: "Immune to Melee", Description: "Cannot be damaged by ordinary melee attacks."},

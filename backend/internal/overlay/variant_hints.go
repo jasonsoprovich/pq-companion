@@ -33,7 +33,7 @@ var hintImmunities = []struct {
 	{12, "slow immune", "slowable"},
 	{15, "stun immune", "stunnable"},
 	{14, "charm immune", "charmable"},
-	{16, "snare immune", "snareable"},
+	{16, "snare/root immune", "snareable/rootable"},
 	{17, "fear immune", "fearable"},
 	{31, "pacify immune", "pacifiable"},
 }
