@@ -9,6 +9,20 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.10 — 2026-12-19
+
+Chat window tabs can sit in the title bar, NPC rampage and enrage lines get their own red category, and the detrimental timer no longer picks up other enchanters' mezzes on same-named mobs.
+
+### Highlights
+- **Tabs in the title bar** — a new option in a chat window's Tabs settings puts the tabs on the title bar's row, like a web browser, so the window is one row shorter. The tabs stay up when the rest of the title bar fades, and move back below it in Display-only mode.
+- **NPC alerts** — rampage, flurry, enrage and berserker frenzy lines have their own **NPC alerts** kind, red like in game, so a window or tab can show them without the rest of combat. Windows that took Misc, where these lines used to land, get it added automatically.
+- **Locked title bar passes clicks** — on a locked click-through chat window, only the title bar's buttons, the tabs and item links take the mouse. The rest of the bar passes clicks to the game.
+
+### Fixes
+- **Other enchanters' mezzes on your timers** — with "Cast by me", a mez another enchanter landed near you on a mob with the same name as your target (six Rathe Councilmen, say) could start a timer as if it were yours. One cast of yours now counts for one landing.
+- **Tab menu on locked windows** — right-clicking a tab on a locked click-through chat window opened its menu, but the menu couldn't be clicked.
+- **Snare and root immunity** — the NPC "Immune to Snare" label now reads "Immune to Snare/Root", since the same flag blocks both.
+
 ## v1.0.9 — 2026-12-15
 
 Updated for the December 16 Project Quarm patch: the new Plane of Time catch-up loot and the Air and Earth encounter loot show in loot tables and item sources, Coirnav's raid timers follow his longer 25-minute event, and seven click buffs now time out at one hour. Chat window item links no longer stop working partway through a raid, and they stay clickable in click-through mode.
