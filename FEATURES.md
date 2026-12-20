@@ -2672,3 +2672,18 @@ The following features are tracked but not scheduled for a specific phase. They 
 ### Hosted Web API
 
 A cloud-hosted version of the backend API so external tools and the project website can query EQ game data without requiring the desktop app. Lowest priority — only relevant once the app has an established user base and the data model is stable.
+
+## v1.0.10 — Tabs in the title bar, NPC alerts, mez timer fix
+
+- **Chat Windows: tabs in the title bar** — opt-in, browser style; the
+  tabs stay up when the bar fades and drop below it in Display-only or
+  a stack.
+- **Chat Windows: NPC alerts kind** — rampage, flurry, enrage and
+  frenzy lines, red by default; a one-time upgrade adds it wherever
+  Misc was picked (saved windows, v1–v2 share files).
+- **Chat Windows: locked bar passes clicks** — locked click-through,
+  only the title bar's buttons, tabs, item links and menus are hot.
+- **Fixes** — one single-target cast claims one landing, so another
+  enchanter's mez on a same-named mob no longer counts as yours; the
+  tab menu works on locked windows; special ability 16 reads Immune to
+  Snare/Root.
