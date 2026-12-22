@@ -210,7 +210,7 @@ export default function PiperTtsSettings({
           </span>
           <div
             onClick={() => saveNow({ piper_enabled: !enabled })}
-            className="relative h-5 w-9 rounded-full transition-colors"
+            className="cursor-pointer relative h-5 w-9 rounded-full transition-colors"
             style={{ backgroundColor: enabled ? 'var(--color-primary)' : 'var(--color-surface-2)' }}
           >
             <span

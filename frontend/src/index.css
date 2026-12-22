@@ -191,6 +191,42 @@ body {
   user-select: text;
 }
 
+/* Cursor consistency. Tailwind v4's preflight leaves buttons on the default
+   arrow, so only the handful with an explicit cursor-pointer showed a hand
+   and the rest of the app mixed arrows and hands for the same kind of
+   control. One rule: hand on anything clickable, not-allowed when disabled.
+   Lives in the base layer so a utility (cursor-grab, cursor-help, …) on a
+   specific element still wins. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="color"]:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Buttons and links inside a .selectable area inherit user-select: text,
+   so hovering their label showed the text I-beam and a click-drag
+   highlighted it. Controls aren't copyable content: keep them unselectable
+   so they show the pointer from the rule above. */
+.selectable :is(button, a[href], [role="button"]) {
+  user-select: none;
+}
+
 /* ── Custom scrollbar ─────────────────────────────────────────────────────── */
 
 ::-webkit-scrollbar {
