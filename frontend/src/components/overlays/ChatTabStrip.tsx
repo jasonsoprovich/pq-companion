@@ -13,7 +13,9 @@
  * interactionProps go on the tabs, the +N button and its menu, not the
  * row, so a locked click-through window passes the row's empty space to
  * the game. inTitle fits the strip into the title bar: no rule under it,
- * and its empty space drags the window like the rest of the bar.
+ * and its empty space drags the window like the rest of the bar. The tabs
+ * themselves carry no-drag: inside an unlocked title bar's
+ * -webkit-app-region: drag, Windows takes every click for a window drag.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BellOff, X } from 'lucide-react'
@@ -232,6 +234,7 @@ export default function ChatTabStrip({
         }}
         title={t.label}
         data-chat-tab={t.id}
+        className="no-drag"
         style={tabStyle(t, count, t.id === active)}
       >
         <TabBody tab={t} count={count} active={t.id === active} fontPx={fontPx} onClose={conv ? () => onClose(t.id) : undefined} />
@@ -274,6 +277,7 @@ export default function ChatTabStrip({
         {hidden.length > 0 && (
           <button
             {...interactionProps}
+            className="no-drag"
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setMenuOpen((o) => !o)}
             title={`${hidden.length} more ${hidden.length === 1 ? 'tab' : 'tabs'}`}
@@ -311,6 +315,7 @@ export default function ChatTabStrip({
       {menuOpen && (
         <div
           {...interactionProps}
+          className="no-drag"
           onMouseDown={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
