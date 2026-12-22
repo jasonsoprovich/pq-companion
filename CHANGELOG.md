@@ -9,6 +9,18 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.11 — 2026-12-22
+
+Collapsed chat windows can peek open to a tab and fold back on their own, title-bar tabs work on unlocked windows, overlays no longer creep wider over a session, and the mouse cursor behaves the same across the app.
+
+### Highlights
+- **Peek on tab click** — a new option under a chat window's title-bar Tabs settings: while the window is collapsed to its title bar, clicking a tab opens it to that tab, and it folds back once your cursor has been off the window for a few seconds (4 by default, 1–30). Opening it with the arrow keeps it open, and collapsing it yourself ends the peek.
+
+### Fixes
+- **Title-bar tabs on unlocked windows** — with Tabs in the title bar on, clicking a tab on an unlocked chat window started a window drag instead of switching tabs. The tabs and the +N menu now take clicks; the empty part of the strip still drags the window.
+- **Overlays creeping wider** — at a fractional Windows display scale, fit height, idle collapse and arrange could grow an overlay by a pixel at a time until it reached the screen edge, and save it that way. Overlays now keep the size you gave them.
+- **Consistent cursor** — every button and link shows a hand, disabled ones show the not-allowed cursor, and clickable text no longer shows the text cursor or gets highlighted when you click it.
+
 ## v1.0.10 — 2026-12-19
 
 Chat window tabs can sit in the title bar, NPC rampage and enrage lines get their own red category, and the detrimental timer no longer picks up other enchanters' mezzes on same-named mobs.
