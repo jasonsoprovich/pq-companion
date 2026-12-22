@@ -603,6 +603,45 @@ const windowToOverlayName = new WeakMap<BrowserWindow, WindowKey>()
 
 const boundsDebounceTimers = new Map<WindowKey, ReturnType<typeof setTimeout>>()
 
+// The size you gave an overlay. Main resizes overlays all the time (fit
+// height, collapse, the drag loop) and used to pass back whatever getBounds
+// read. At a fractional Windows display scale the DIP/pixel rounding there
+// isn't exact, so a window could gain a pixel per round trip and creep
+// larger over a session (and be saved that way). Main's own resizes reuse
+// this size instead; only your edge drags and explicit placements change
+// it. The height is the full one: fit height and collapse keep their own
+// (cap, expanded height) and fall back to this.
+type IntendedSize = { width: number; height: number }
+const intendedSizes = new WeakMap<BrowserWindow, IntendedSize>()
+
+function intendedSize(win: BrowserWindow): IntendedSize {
+  let s = intendedSizes.get(win)
+  if (!s) {
+    const b = win.getBounds()
+    s = { width: b.width, height: b.height }
+    intendedSizes.set(win, s)
+  }
+  return s
+}
+
+function keptWidth(win: BrowserWindow): number {
+  return intendedSize(win).width
+}
+
+function keptHeight(win: BrowserWindow): number {
+  return intendedSize(win).height
+}
+
+// Main is placing the window at an explicit size (a layout, a reset,
+// another monitor): that's the size to keep.
+function adoptWidth(win: BrowserWindow, width: number): void {
+  intendedSize(win).width = width
+}
+
+function adoptHeight(win: BrowserWindow, height: number): void {
+  intendedSize(win).height = height
+}
+
 // writeBoundsNow captures and persists the overlay's bounds synchronously.
 // Called from the 'close' handler: the debounced persistBounds would schedule a
 // timer that fires ~500ms later, by which point the window is destroyed and the
@@ -618,7 +657,7 @@ function writeBoundsNow(name: WindowKey, win: BrowserWindow): void {
   // A collapsed or fitted window persists the height you gave it.
   const height = userHeight(name, win)
   const store = loadBoundsStore()
-  store[name] = { x: b.x, y: userTop(win), width: b.width, height }
+  store[name] = { x: b.x, y: userTop(win), width: keptWidth(win), height }
   saveBoundsStore(store)
   layoutBoundsChanged(name, store[name] as Bounds)
 }
@@ -721,6 +760,19 @@ function trackOverlayBounds(name: WindowKey, win: BrowserWindow): void {
   closedWhileHidden.delete(name)
   win.on('move', () => persistBounds(name, win))
   win.on('resize', () => persistBounds(name, win))
+  // 'resized' fires once at the end of your edge drag (not for main's own
+  // resizes): the size you chose. A collapsed or fitted window's height is
+  // main's, not yours (fit takes your cap from the drag itself).
+  // Windows also sends it after a title-bar move, so a pixel or two (the
+  // rounding itself) isn't taken for a resize.
+  win.on('resized', () => {
+    if (win.isDestroyed()) return
+    const b = win.getBounds()
+    if (Math.abs(b.width - keptWidth(win)) > 2) adoptWidth(win, b.width)
+    if (!collapsedEntry(name) && !fitState.has(win) && Math.abs(b.height - keptHeight(win)) > 2) {
+      adoptHeight(win, b.height)
+    }
+  })
   win.on('close', () => {
     // Users recover a vanished overlay by toggling it off/on, so the window's
     // state right before that close is the best evidence of how it vanished.
@@ -2296,6 +2348,12 @@ ipcMain.handle('window:drag:start', (event) => {
   if (!win || win.isDestroyed() || win.isMaximized()) return
   stopDrag(win) // clear any prior loop (e.g. a missed drag:end)
   const start = win.getBounds()
+  // Overlays keep their intended width (see keptWidth); the main window
+  // isn't tracked and keeps what it has.
+  const key = windowToOverlayName.get(win)
+  const width = key ? keptWidth(win) : start.width
+  // A fitted or collapsed window's height is main's; it refits after.
+  const height = key && !fitState.has(win) && !collapsedEntry(key) ? keptHeight(win) : start.height
   const cursorStart = screen.getCursorScreenPoint()
   // Free any dangling loop if the window closes mid-drag. Registered once per
   // window (not per drag) so the listener count stays bounded.
@@ -2315,8 +2373,8 @@ ipcMain.handle('window:drag:start', (event) => {
     win.setBounds({
       x: start.x + (cur.x - cursorStart.x),
       y: start.y + (cur.y - cursorStart.y),
-      width: start.width,
-      height: start.height,
+      width,
+      height,
     })
     updateStackDropTarget(win, cur)
   }, 16)
@@ -2907,18 +2965,20 @@ function minSizeFor(name: WindowKey): { minWidth: number; minHeight: number } {
 }
 
 function applyCollapsedSize(win: BrowserWindow, name: WindowKey, headerHeight: number): void {
-  const { width } = win.getBounds()
+  const width = keptWidth(win)
   win.setMinimumSize(minSizeFor(name).minWidth, headerHeight)
   win.setMaximumSize(100_000, headerHeight)
   win.setSize(width, headerHeight)
 }
 
 function applyExpandedSize(win: BrowserWindow, name: WindowKey, height: number): void {
-  const { width } = win.getBounds()
+  const width = keptWidth(win)
   const min = minSizeFor(name)
   win.setMaximumSize(0, 0) // 0 = no limit
   win.setMinimumSize(min.minWidth, min.minHeight)
-  win.setSize(width, Math.max(height, min.minHeight))
+  const h = Math.max(height, min.minHeight)
+  adoptHeight(win, h)
+  win.setSize(width, h)
 }
 
 // Called right after a popout is created, before it shows, so a window that
@@ -2934,11 +2994,11 @@ function setOverlayCollapsed(win: BrowserWindow, name: WindowKey, collapsed: boo
   const fit = fitState.get(win)
   if (collapsed) {
     // A fitted window's expanded height is its cap, not its fitted height.
-    const expandedHeight = cur?.collapsed ? cur.expandedHeight : fit?.cap ?? win.getBounds().height
+    const expandedHeight = cur?.collapsed ? cur.expandedHeight : fit?.cap ?? keptHeight(win)
     store[name] = { collapsed: true, headerHeight, expandedHeight }
     applyCollapsedSize(win, name, headerHeight)
   } else {
-    const height = cur?.collapsed ? cur.expandedHeight : win.getBounds().height
+    const height = cur?.collapsed ? cur.expandedHeight : keptHeight(win)
     if (cur) store[name] = { ...cur, collapsed: false }
     // The expanded height is the cap (see above); the renderer refits next.
     if (fit) {
@@ -3022,7 +3082,7 @@ const FIT_MIN_HEIGHT = 24
 // The height you gave a window, whatever it's showing: collapsed, its
 // expanded height; fitted, its cap.
 function userHeight(name: WindowKey, win: BrowserWindow): number {
-  return collapsedEntry(name)?.expandedHeight ?? fitState.get(win)?.cap ?? win.getBounds().height
+  return collapsedEntry(name)?.expandedHeight ?? fitState.get(win)?.cap ?? keptHeight(win)
 }
 
 // Where the top of the window you gave is: fitted, the full-size top.
@@ -3048,7 +3108,7 @@ function applyFit(win: BrowserWindow, name: WindowKey): void {
   win.setMinimumSize(minSizeFor(name).minWidth, FIT_MIN_HEIGHT)
   f.expectH = target
   if (Math.abs(b.height - target) > 1 || Math.abs(b.y - y) > 1) {
-    fitSetBounds(win, f, { x: b.x, y, width: b.width, height: target })
+    fitSetBounds(win, f, { x: b.x, y, width: keptWidth(win), height: target })
   }
 }
 
@@ -3105,6 +3165,8 @@ function watchFit(win: BrowserWindow, name: WindowKey): void {
 // reset, another monitor): it's the new cap and anchor. Call before moving
 // it; fitAfter refits.
 function fitAdopt(win: BrowserWindow, b: Bounds): void {
+  adoptWidth(win, b.width)
+  adoptHeight(win, b.height)
   const f = fitState.get(win)
   if (!f) return
   f.cap = b.height
@@ -4151,7 +4213,8 @@ ipcMain.handle('overlay:arrange:move', (_event, key: string, x: number, y: numbe
   const win = overlayWindowByName(key)
   if (win && !win.isDestroyed()) {
     // The window's move listener saves the new spot (and the layout's copy).
-    win.setBounds({ ...win.getBounds(), ...pos })
+    const b = win.getBounds()
+    win.setBounds({ ...b, width: keptWidth(win), ...pos })
     return
   }
   const store = loadBoundsStore()
@@ -4889,7 +4952,7 @@ ipcMain.handle('overlay:move-to-display', (_event, requested: string, displayId:
   if (!target) return
   const win = overlayWindowByName(name)
   const size = win && !win.isDestroyed()
-    ? { width: win.getBounds().width, height: userHeight(name, win) }
+    ? { width: keptWidth(win), height: userHeight(name, win) }
     : loadBoundsStore()[name] ?? defaultBoundsFor(name)
   const bounds = centeredOnDisplay(target, { width: size.width, height: size.height })
   const store = loadBoundsStore()
