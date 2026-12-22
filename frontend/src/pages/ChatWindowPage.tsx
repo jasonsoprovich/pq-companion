@@ -21,7 +21,8 @@
  * the title bar fades and is hidden in display-only mode); see useChatTabs.
  * With tabs_in_title the tabs take the title bar's row instead, browser
  * style, and stay up when the rest of the bar fades; where the bar is
- * hidden (display-only, a stack) they go back below it.
+ * hidden (display-only, a stack) they go back below it. With peek_on_tab,
+ * a tab clicked on the collapsed window opens it for a look (useTabPeek).
  *
  * Locked click-through, only the title bar's buttons, the tabs, item links
  * and open menus take the mouse; the rest of the bar passes it to the game.
@@ -42,6 +43,7 @@ import { useOverlayChromeFade } from '../hooks/useOverlayChromeFade'
 import { useOverlayLock } from '../hooks/useOverlayLock'
 import { useOverlayStack } from '../hooks/overlayStackContext'
 import { DEFAULT_DIM_OPACITY, useDimOnHover } from '../hooks/useDimOnHover'
+import { DEFAULT_PEEK_SECS, useTabPeek } from '../hooks/useTabPeek'
 import { useWindowDrag } from '../hooks/useWindowDrag'
 import OverlayLockButton from '../components/OverlayLockButton'
 import { CHAT_WINDOW_COLOR, displayText, fontPx, replyName, scaleForPx } from '../lib/chatWindow'
@@ -96,7 +98,7 @@ export default function ChatWindowPage(): React.ReactElement {
   const { locked, mode, toggleLocked, rootInteractionProps, headerInteractionProps, rowsInteractive } =
     useOverlayLock('chatWindow')
   const chromeFade = useOverlayChromeFade('chatWindow', mode === 'display-only')
-  const { collapsed, toggleCollapsed, headerRef } = useOverlayCollapse(mode !== 'display-only')
+  const { collapsed, toggleCollapsed, setCollapsed, headerRef } = useOverlayCollapse(mode !== 'display-only')
   const chrome = chromeFade || collapsed
   const onDragMouseDown = useWindowDrag()
   const inStack = !!useOverlayStack()
@@ -276,12 +278,19 @@ export default function ChatWindowPage(): React.ReactElement {
     pointerEvents: chrome ? 'auto' : 'none',
     transition: 'opacity 0.4s ease',
   }
+  const { peek } = useTabPeek({
+    enabled: tabsInTitle && !!win?.def.appearance.peek_on_tab,
+    secs: win?.def.appearance.peek_secs || DEFAULT_PEEK_SECS,
+    collapsed,
+    setCollapsed,
+    lockWatching: locked && mode !== 'display-only',
+  })
   const tabStrip = (inTitle: boolean): React.ReactNode => (
     <ChatTabStrip
       tabs={tabs.tabs}
       active={tabs.active}
       unread={tabs.unread}
-      onSelect={tabs.select}
+      onSelect={(tid) => { tabs.select(tid); if (inTitle) peek() }}
       onClose={tabs.close}
       onCloseAllRead={tabs.closeAllRead}
       onTabMenu={(tab, x, y) => { setMenu(null); setTabMenu({ tab, x, y }) }}

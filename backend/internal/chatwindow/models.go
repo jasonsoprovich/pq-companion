@@ -140,6 +140,13 @@ const (
 	MaxDimOpacity     = 0.9
 )
 
+// Peek on tab delays (Appearance.PeekSecs).
+const (
+	DefaultPeekSecs = 4
+	MinPeekSecs     = 1
+	MaxPeekSecs     = 30
+)
+
 // Appearance is how one window looks. Font scale and opacity live on the
 // window, not in the global overlay settings, because each chat window has a
 // different job (a big raid-callout window, a small tells window).
@@ -183,6 +190,12 @@ type Appearance struct {
 	// TabsInTitle puts the tabs on the title bar's row, browser style
 	// (tabs layout only). Display only.
 	TabsInTitle bool `json:"tabs_in_title,omitempty"`
+	// PeekOnTab opens a collapsed window when you click one of its tabs
+	// and folds it back PeekSecs (MinPeekSecs to MaxPeekSecs; 0 =
+	// DefaultPeekSecs) after the cursor leaves it. Needs TabsInTitle,
+	// since a collapsed window shows only its title bar. Display only.
+	PeekOnTab bool `json:"peek_on_tab,omitempty"`
+	PeekSecs  int  `json:"peek_secs,omitempty"`
 	// Tabs are the user's own tabs (tabs layout), in order. Empty = one
 	// tab per source, made automatically. Kept when the layout changes, so
 	// switching back and forth doesn't lose them.

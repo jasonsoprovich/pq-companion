@@ -57,6 +57,10 @@ export interface ChatAppearance {
   tell_tabs?: boolean
   // Tabs on the title bar's row, browser style (tabs layout only).
   tabs_in_title?: boolean
+  // Clicking a tab of a collapsed window opens it; it folds back
+  // peek_secs (default 4) after the cursor leaves. Needs tabs_in_title.
+  peek_on_tab?: boolean
+  peek_secs?: number
   max_tell_tabs?: number
   // Custom tabs in order; omitted = a tab per source.
   tabs?: ChatTabDef[]

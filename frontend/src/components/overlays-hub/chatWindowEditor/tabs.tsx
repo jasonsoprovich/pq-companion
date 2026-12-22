@@ -54,6 +54,7 @@ import {
 import { DEFAULT_MAX_TELL_TABS, tabsOffered } from '../../../lib/chatTabs'
 import TabsEditor from './TabsEditor'
 import { DEFAULT_DIM_OPACITY, MAX_DIM_OPACITY, MIN_DIM_OPACITY } from '../../../hooks/useDimOnHover'
+import { DEFAULT_PEEK_SECS, MAX_PEEK_SECS, MIN_PEEK_SECS } from '../../../hooks/useTabPeek'
 
 function Check({
   checked,
@@ -595,6 +596,28 @@ export function AppearanceTab({
               label="Tabs in the title bar"
               hint="Puts the tabs on the title bar’s row, like a web browser, so the window is one row shorter. The window’s name is dropped and the tabs stay up when the title bar fades. In Display-only mode they move back below it."
             />
+            {a.tabs_in_title && (
+              <Check
+                checked={!!a.peek_on_tab}
+                onChange={(v) => setA({ peek_on_tab: v || undefined })}
+                label="Peek on tab click"
+                hint="While the window is collapsed to its title bar, clicking a tab opens it to show that tab, and it folds back once your cursor has been off it for a few seconds. A window you open with its arrow stays open."
+              />
+            )}
+            {a.tabs_in_title && a.peek_on_tab && (
+              <Row label="Fold back after">
+                <NumberInput
+                  value={a.peek_secs ?? DEFAULT_PEEK_SECS}
+                  onChange={(v) => setA({ peek_secs: v === DEFAULT_PEEK_SECS ? undefined : v })}
+                  min={MIN_PEEK_SECS}
+                  max={MAX_PEEK_SECS}
+                  ariaLabel="Seconds before a peeked window folds back"
+                />
+                <span className="text-xs" style={{ color: 'var(--color-muted-foreground)' }}>
+                  seconds with the cursor off the window.
+                </span>
+              </Row>
+            )}
           </div>
         )}
         {a.layout === 'tabs' && draft.sources.channels.includes('tell') && (
