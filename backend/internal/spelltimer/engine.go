@@ -1585,7 +1585,8 @@ func (e *Engine) startExternal(name string, category string, durationSecs, displ
 			// modifiers applied, matching the automatic spell-landed pipeline.
 			if cat != CategoryCustom {
 				durationSecs = e.rescaleFormulaDuration(spell, durationSecs, targetName, startedAt)
-				durationSecs = e.applyDurationModifiers(spell, durationSecs)
+				durationSecs = playerIllusionFloor(spell,
+					e.applyDurationModifiers(spell, durationSecs))
 			}
 			resolvedIcon = spell.NewIcon
 			isCharm = isCharmSpell(spell)
@@ -2210,7 +2211,8 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 	}
 
 	baseDurationSec := float64(durationTicks) * eqTickSeconds
-	durationSeconds := e.applyDurationModifiers(spell, baseDurationSec)
+	durationSeconds := playerIllusionFloor(spell,
+		e.applyDurationModifiers(spell, baseDurationSec))
 	if secs, ok := e.clickBuffOverride(spell, castByMe); ok {
 		durationSeconds = secs
 	}
