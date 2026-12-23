@@ -2543,6 +2543,27 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.12 — Exact placement for alert text and windows, illusion timers
+
+- **Triggers: nudge alert text** — the positioning card has arrows on
+  each edge and takes the arrow keys: 1px a step, 10px with Shift, hold
+  to repeat; it shows its x, y. Used by the default position and each
+  trigger's Set Position.
+- **Overlays: exact positions in Arrange** — the picked window's X/Y
+  fields (applied on Enter or blur) and nudge arrows under the map;
+  arrow keys work on a focused box.
+- **Fixes** — self-only player illusions last at least an hour on the
+  buff timer (bard songs, Minor Illusion and Illusion: Tree excluded).
+
+## v1.0.11 — Peek on tab click, overlay size drift, cursors
+
+- **Chat Windows: peek on tab click** — with tabs in the title bar, a
+  collapsed window opens to the clicked tab and folds back after the
+  cursor has been off it for 1–30 s (4 by default).
+- **Fixes** — title-bar tabs take clicks on unlocked windows; overlays
+  keep the size you gave them instead of growing a pixel at a time at
+  fractional display scales; consistent hand and not-allowed cursors.
+
 ## v1.0.10 — Tabs in the title bar, NPC alerts, mez timer fix
 
 - **Chat Windows: tabs in the title bar** — opt-in, browser style; the
