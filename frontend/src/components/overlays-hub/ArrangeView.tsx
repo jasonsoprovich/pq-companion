@@ -12,12 +12,17 @@
  * - A stack box lists its tabs as chips: drag one out to unstack it there,
  *   or onto another box's title strip to move it into that window.
  *
+ * - The picked box's exact position shows under the map: type X/Y, or nudge
+ *   with the arrows (or arrow keys on the box), 1px a step, Shift for 10px.
+ *   At map scale a drag moves several screen pixels per mouse pixel and
+ *   drifts on both axes; this moves along one.
+ *
  * Positions are re-read every second, so moving a window in game shows here
  * too (paused during a drag). The box last picked draws on top, so
  * overlapping windows can each be reached.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Layers } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Layers } from 'lucide-react'
 import { OVERLAY_CATALOG, overlayWindowLabel } from '../../lib/overlayCatalog'
 import type { ArrangeRect, ArrangeState, ArrangeWindow } from '../../types/electron'
 import { INSTANCE_COLOR, INSTANCE_FALLBACK_LABEL, instanceKind } from '../../lib/instanceKeys'
@@ -25,6 +30,14 @@ import { INSTANCE_COLOR, INSTANCE_FALLBACK_LABEL, instanceKind } from '../../lib
 const POLL_MS = 1000
 const CLICK_SLOP_PX = 3
 const PAD = 12
+const NUDGE_STEP = 1
+const NUDGE_STEP_BIG = 10
+const NUDGE_KEYS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
 // Discord Voice embeds an external page and can't share a window.
 const UNSTACKABLE = new Set(['discordVoice'])
 
@@ -61,6 +74,60 @@ type ChipDrag = { stack: string; tab: string; label: string; x: number; y: numbe
 
 // `compact` drops the how-to line, for hosts that explain it themselves (the
 // overlay setup wizard).
+/** A screen coordinate field: applies on Enter or blur, not per keystroke,
+ *  so typing 1250 doesn't move the window to 1, 12 and 125 on the way. The
+ *  once-a-second re-read doesn't overwrite it while it has focus. */
+function CoordInput({ label, value, onCommit }: {
+  label: string
+  value: number
+  onCommit: (v: number) => void
+}): React.ReactElement {
+  const [draft, setDraft] = useState(String(value))
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing) setDraft(String(value))
+  }, [value, editing])
+  const commit = (): void => {
+    setEditing(false)
+    const n = Math.round(Number(draft))
+    if (draft.trim() !== '' && Number.isFinite(n) && n !== value) onCommit(n)
+    else setDraft(String(value))
+  }
+  return (
+    <label className="flex items-center gap-1">
+      <span>{label}</span>
+      <input
+        type="number"
+        value={draft}
+        aria-label={`${label} position`}
+        onFocus={() => setEditing(true)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          if (e.key === 'Escape') {
+            setDraft(String(value))
+            setEditing(false)
+          }
+        }}
+        className="w-20 rounded px-1.5 py-0.5 text-xs"
+        style={{
+          backgroundColor: 'var(--color-background)',
+          border: '1px solid var(--color-border)',
+          color: 'var(--color-foreground)',
+        }}
+      />
+    </label>
+  )
+}
+
+const NUDGE_BUTTONS: { dx: number; dy: number; icon: React.ReactElement; label: string }[] = [
+  { dx: -1, dy: 0, icon: <ChevronLeft size={14} />, label: 'left' },
+  { dx: 0, dy: -1, icon: <ChevronUp size={14} />, label: 'up' },
+  { dx: 0, dy: 1, icon: <ChevronDown size={14} />, label: 'down' },
+  { dx: 1, dy: 0, icon: <ChevronRight size={14} />, label: 'right' },
+]
+
 export default function ArrangeView({ compact = false }: { compact?: boolean }): React.ReactElement {
   const [state, setState] = useState<ArrangeState | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -151,6 +218,26 @@ export default function ArrangeView({ compact = false }: { compact?: boolean }):
     setTimeout(refresh, 300)
     setTimeout(refresh, 1200)
   }
+
+  // Move a window to an exact spot, kept on the desktop the way a drag is.
+  const moveTo = (w: ArrangeWindow, x: number, y: number): void => {
+    if (!desk) return
+    const nx = Math.round(Math.min(Math.max(x, desk.x), desk.x + desk.width - w.bounds.width))
+    const ny = Math.round(
+      Math.min(Math.max(y, desk.y), desk.y + desk.height - Math.min(w.bounds.height, 40)),
+    )
+    if (nx === w.bounds.x && ny === w.bounds.y) return
+    setState((s) => s && {
+      ...s,
+      windows: s.windows.map((x2) => (x2.key === w.key ? { ...x2, bounds: { ...x2.bounds, x: nx, y: ny } } : x2)),
+    })
+    window.electron?.overlay?.arrangeMove(w.key, nx, ny).then(settle).catch(() => {})
+  }
+  const nudge = (w: ArrangeWindow, dx: number, dy: number, big: boolean): void => {
+    const step = big ? NUDGE_STEP_BIG : NUDGE_STEP
+    moveTo(w, w.bounds.x + dx * step, w.bounds.y + dy * step)
+  }
+  const picked = windows.find((w) => w.key === front) ?? null
 
   // ── Box drags ──
   const onBoxDown = (e: React.PointerEvent, w: ArrangeWindow): void => {
@@ -322,8 +409,14 @@ export default function ArrangeView({ compact = false }: { compact?: boolean }):
                   onPointerDown={(e) => onBoxDown(e, w)}
                   onPointerMove={(e) => onBoxMove(e, w)}
                   onPointerUp={() => onBoxUp(w)}
+                  onFocus={() => setFront(w.key)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') window.electron?.overlay?.arrangeOpen(w.key).then(settle).catch(() => {})
+                    const d = NUDGE_KEYS[e.key]
+                    if (d) {
+                      e.preventDefault()
+                      nudge(w, d[0], d[1], e.shiftKey)
+                    }
                   }}
                   title={`${label} · ${w.state}${w.collapsed ? ', collapsed' : ''} — click to ${
                     closed ? 'open it' : w.state === 'hidden' ? 'show it' : 'bring it forward'
@@ -393,6 +486,42 @@ export default function ArrangeView({ compact = false }: { compact?: boolean }):
           >
             {dropTarget ? `Stack ${chip.label} here` : `Unstack ${chip.label}`}
           </div>
+        )}
+      </div>
+      <div
+        className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+        style={{ color: 'var(--color-muted-foreground)', minHeight: 26 }}
+      >
+        {picked ? (
+          <>
+            <span className="font-semibold" style={{ color: 'var(--color-foreground)' }}>
+              {windowLabel(picked)}
+            </span>
+            <CoordInput label="X" value={picked.bounds.x} onCommit={(x) => moveTo(picked, x, picked.bounds.y)} />
+            <CoordInput label="Y" value={picked.bounds.y} onCommit={(y) => moveTo(picked, picked.bounds.x, y)} />
+            <span className="flex items-center gap-0.5">
+              {NUDGE_BUTTONS.map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={(e) => nudge(picked, b.dx, b.dy, e.shiftKey)}
+                  title={`Nudge ${b.label} 1px (Shift: 10px)`}
+                  aria-label={`Nudge ${b.label}`}
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded"
+                  style={{
+                    backgroundColor: 'var(--color-surface)',
+                    border: '1px solid var(--color-border)',
+                    color: 'var(--color-foreground)',
+                  }}
+                >
+                  {b.icon}
+                </button>
+              ))}
+            </span>
+            <span>{picked.bounds.width}×{picked.bounds.height}</span>
+          </>
+        ) : (
+          <span>Pick a window to set its exact position.</span>
         )}
       </div>
     </div>
