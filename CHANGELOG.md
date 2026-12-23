@@ -9,6 +9,17 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.12 — 2026-12-23
+
+Trigger alert text and overlay windows can be placed to the exact pixel, without the drift of a drag, and self-only illusions now last their full hour on your timers.
+
+### Highlights
+- **Nudge trigger alert text** — the dashed card for positioning trigger alert text has an arrow just outside each edge, so you can move the text one direction without it shifting on the other axis. Each click moves it 1px (10px with Shift), holding an arrow keeps it moving, and the arrow keys work too. The card shows its exact position. This works for the default position in Overlay settings and for each trigger's own Set Position.
+- **Exact window positions in Arrange** — under the map on Overlays → Arrange, the window you last clicked shows its X and Y. Type a position and press Enter, or nudge it with the arrow buttons or the arrow keys (1px, 10px with Shift). Dragging on the scaled-down map moves a window several pixels at a time.
+
+### Fixes
+- **Self-only illusions** — self-only player illusions now last at least an hour on the buff timer, matching the server. Bard songs, Minor Illusion and Illusion: Tree are excluded, and Permanent Illusion's longer duration still applies.
+
 ## v1.0.11 — 2026-12-22
 
 Collapsed chat windows can peek open to a tab and fold back on their own, title-bar tabs work on unlocked windows, overlays no longer creep wider over a session, and the mouse cursor behaves the same across the app.
