@@ -4,7 +4,7 @@
  * configured duration. Renders in a dedicated frameless Electron window.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X } from 'lucide-react'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { WSEvent } from '../lib/wsEvents'
 import type { TriggerFired } from '../types/trigger'
@@ -151,14 +151,114 @@ interface TestAlertCardProps {
   onCancel: () => void
 }
 
+// Nudge steps: 1px per arrow click or key press, 10px with Shift. Holding an
+// arrow button repeats after NUDGE_HOLD_MS, every NUDGE_REPEAT_MS.
+const NUDGE_STEP = 1
+const NUDGE_STEP_BIG = 10
+const NUDGE_HOLD_MS = 400
+const NUDGE_REPEAT_MS = 40
+
+type NudgeDir = 'up' | 'down' | 'left' | 'right'
+
+const NUDGE_DELTA: Record<NudgeDir, { dx: number; dy: number }> = {
+  up: { dx: 0, dy: -1 },
+  down: { dx: 0, dy: 1 },
+  left: { dx: -1, dy: 0 },
+  right: { dx: 1, dy: 0 },
+}
+
+const NUDGE_KEYS: Record<string, NudgeDir> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+}
+
+// Where each arrow sits: just outside the dashed edge it moves toward, so
+// the card's own size (and with it the align anchor) doesn't change.
+const NUDGE_BUTTON_PLACE: Record<NudgeDir, React.CSSProperties> = {
+  up: { left: '50%', bottom: '100%', transform: 'translate(-50%, -4px)' },
+  down: { left: '50%', top: '100%', transform: 'translate(-50%, 4px)' },
+  left: { top: '50%', right: '100%', transform: 'translate(-4px, -50%)' },
+  right: { top: '50%', left: '100%', transform: 'translate(4px, -50%)' },
+}
+
+const NUDGE_ICON: Record<NudgeDir, React.ReactElement> = {
+  up: <ChevronUp size={14} />,
+  down: <ChevronDown size={14} />,
+  left: <ChevronLeft size={14} />,
+  right: <ChevronRight size={14} />,
+}
+
+/** The positioning card. Drag it, or nudge it with the arrow buttons around
+ *  its edges or the keyboard arrow keys (Shift for 10px): a drag can't move
+ *  along one axis without drifting on the other. */
 function TestAlertCard({ alert, onPositionCommit, onDone, onCancel }: TestAlertCardProps): React.ReactElement {
   const [pos, setPos] = useState(alert.position)
+  const posRef = useRef(pos)
+  posRef.current = pos
   const dragOffset = useRef<{ dx: number; dy: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const repeatTimer = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
     setPos(alert.position)
   }, [alert.testId, alert.position.x, alert.position.y])
+
+  const commitRef = useRef(onPositionCommit)
+  commitRef.current = onPositionCommit
+
+  // Moves the card without committing; callers commit when the gesture ends
+  // so a held arrow doesn't post a position every 40ms.
+  const nudgeBy = useCallback((dir: NudgeDir, big: boolean) => {
+    const step = big ? NUDGE_STEP_BIG : NUDGE_STEP
+    const { dx, dy } = NUDGE_DELTA[dir]
+    const cur = posRef.current
+    const next = {
+      x: Math.max(0, cur.x + dx * step),
+      y: Math.max(0, cur.y + dy * step),
+    }
+    posRef.current = next
+    setPos(next)
+  }, [])
+
+  const stopHold = useCallback((commit: boolean) => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    if (repeatTimer.current) clearInterval(repeatTimer.current)
+    const wasHolding = holdTimer.current !== null
+    holdTimer.current = null
+    repeatTimer.current = null
+    if (commit && wasHolding) commitRef.current(posRef.current)
+  }, [])
+
+  useEffect(() => () => stopHold(false), [stopHold])
+
+  function startHold(dir: NudgeDir, e: React.PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    stopHold(false)
+    const big = e.shiftKey
+    nudgeBy(dir, big)
+    holdTimer.current = setTimeout(() => {
+      repeatTimer.current = setInterval(() => nudgeBy(dir, big), NUDGE_REPEAT_MS)
+    }, NUDGE_HOLD_MS)
+  }
+
+  // Keyboard arrows nudge too, once the overlay has focus (any click on the
+  // card gives it focus). Each press commits; key repeat posts at most at
+  // the OS repeat rate, which the backend shrugs off.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const dir = NUDGE_KEYS[e.key]
+      if (!dir) return
+      e.preventDefault()
+      nudgeBy(dir, e.shiftKey)
+      commitRef.current(posRef.current)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [nudgeBy])
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     // Don't start a drag when the user clicks one of the card's buttons.
@@ -207,6 +307,34 @@ function TestAlertCard({ alert, onPositionCommit, onDone, onCancel }: TestAlertC
         zIndex: 50,
       }}
     >
+      {(Object.keys(NUDGE_BUTTON_PLACE) as NudgeDir[]).map((dir) => (
+        <button
+          key={dir}
+          type="button"
+          onPointerDown={(e) => startHold(dir, e)}
+          onPointerUp={() => stopHold(true)}
+          onPointerLeave={() => stopHold(true)}
+          onPointerCancel={() => stopHold(true)}
+          style={{
+            position: 'absolute',
+            ...NUDGE_BUTTON_PLACE[dir],
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 22,
+            height: 22,
+            padding: 0,
+            borderRadius: 4,
+            backgroundColor: 'rgba(10,10,12,0.85)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.3)',
+            cursor: 'pointer',
+          }}
+          title={`Nudge ${dir} 1px (Shift: 10px). Arrow keys work too.`}
+        >
+          {NUDGE_ICON[dir]}
+        </button>
+      ))}
       {/* Text styled identically to AlertCard (same shadow/font helpers) so
           the positioning card doubles as a faithful style preview. */}
       <div
@@ -224,7 +352,7 @@ function TestAlertCard({ alert, onPositionCommit, onDone, onCancel }: TestAlertC
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 6 }}>
         <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.04em' }}>
-          Drag to position
+          Drag or nudge · {pos.x}, {pos.y}
         </span>
         <button
           type="button"
