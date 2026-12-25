@@ -2543,6 +2543,16 @@ name-based path when a field is nil, so older Zeal is unaffected.
 - **Dressing Room texture flip** — an Upright / Upside down toggle,
   remembered across restarts.
 
+## v1.0.13 — Bulk character edit, NPC spell timers, macro saves
+
+- **Triggers: bulk add or remove a character** — Bulk Edit changes the
+  character list of every selected trigger. Triggers that fire for
+  everyone are skipped, as is removing a trigger's only character.
+- **Fixes** — an NPC's DoT on you no longer shows as yours on that NPC,
+  and its fade no longer ends your own timer; "Only show spells I cast"
+  covers detrimentals on you; the macro editor only refuses a save when
+  the macros themselves changed, and keeps your edits when it does.
+
 ## v1.0.12 — Exact placement for alert text and windows, illusion timers
 
 - **Triggers: nudge alert text** — the positioning card has arrows on
