@@ -18,7 +18,7 @@ Edit your weapon-swap bandolier sets with a guard that keeps you to gear you act
 
 ### Macro editor
 
-The in-game macro grid mirrors EverQuest's real 2-column social layout, with drag-to-rearrange slots and a one-click reset back to the page 1 defaults. Edits write directly to your character's live `[Socials]` section without touching the rest of the file. A built-in `/cancelbuff` builder turns a buff-name search into ready-made cancel-by-name macro lines, and macros can be copied from one character to another. Moving or copying a macro between pages uses an explicit picker instead of cross-page drag-and-drop — pick the destination page and slot, then choose **Swap** or **Replace** if that slot is already occupied.
+The in-game macro grid mirrors EverQuest's real 2-column social layout, with drag-to-rearrange slots and a one-click reset back to the page 1 defaults. Edits write directly to your character's live `[Socials]` section without touching the rest of the file. A built-in `/cancelbuff` builder turns a buff-name search into ready-made cancel-by-name macro lines, and macros can be copied from one character to another. Moving or copying a macro between pages uses an explicit picker instead of cross-page drag-and-drop — pick the destination page and slot, then choose **Swap** or **Replace** if that slot is already occupied. If the game changed your macros while you were editing, the save is refused and your edits stay on screen: **Load latest, keep my edits** puts them on top of the current file so you can save again.
 
 ### Page 10 keybinds
 

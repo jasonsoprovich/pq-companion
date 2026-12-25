@@ -2,6 +2,8 @@ package zeal
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -141,7 +143,17 @@ func ParseMacros(path, character string) (*MacroFile, error) {
 			Lines:  a.lines,
 		})
 	}
+	out.Hash = hashMacroButtons(out.Buttons)
 	return out, nil
+}
+
+// hashMacroButtons fingerprints a sorted button list (see MacroFile.Hash).
+func hashMacroButtons(buttons []MacroButton) string {
+	h := sha256.New()
+	for _, b := range buttons {
+		fmt.Fprintf(h, "%d %d %q %d %q\n", b.Page, b.Button, b.Name, b.Color, b.Lines)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // serializeMacroButtons renders the [Socials] macro key/value lines for a file,

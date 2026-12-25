@@ -273,3 +273,28 @@ func splitSections(t *testing.T, content string) map[string]string {
 	flush()
 	return out
 }
+
+// The client rewrites the file for its own settings (camping, zoning), which
+// must not look like a macro change; an edited macro must.
+func TestMacroHash_OnlyTracksMacros(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "Awut_pq.proj.ini")
+	hash := func(content string) string {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		mf, err := ParseMacros(path, "Awut")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mf.Hash
+	}
+	const socials = "[Socials]\r\nPage2Button1Name=Inc\r\nPage2Button1Color=0\r\nPage2Button1Line1=/g inc\r\n"
+	base := hash("[Defaults]\r\nX=1\r\n" + socials)
+	if got := hash("[Defaults]\r\nX=2\r\n" + socials + "[Other]\r\nY=1\r\n"); got != base || got == "" {
+		t.Error("a change outside [Socials] should keep the hash")
+	}
+	if got := hash(socials + "Page2Button1Line2=/sit\r\n"); got == base {
+		t.Error("a macro change should change the hash")
+	}
+}

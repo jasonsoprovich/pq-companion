@@ -126,6 +126,7 @@ export interface MacroFile {
   character: string
   exported_at: string // ISO datetime
   buttons: MacroButton[]
+  hash: string // fingerprint of the macros on disk, sent back when saving
 }
 
 export interface ZealMacrosResponse {

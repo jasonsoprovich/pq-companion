@@ -778,19 +778,19 @@ func (h *zealHandler) macros(w http.ResponseWriter, r *http.Request) {
 // Surgically rewrites the [Socials] section of <Character>_pq.proj.ini.
 // Body: {"character": "Name", "buttons": [{"page","button","name","color","lines"}, ...],
 //
-//	"base_modified_at": "<exported_at from the GET, optional>"}
+//	"base_hash": "<hash from the GET, optional>"}
 //
 // The file must already exist (it's the live client config — we never fabricate
 // it). Validation rejects out-of-range pages/buttons, wrong line counts, and CR/
-// LF in names/lines (which would corrupt the INI). When base_modified_at is
-// sent and the file's mtime no longer matches, the write is refused with 409 so
-// changes made on disk since the editor loaded (e.g. by the game client) are
-// never clobbered. Returns the reparsed macros.
+// LF in names/lines (which would corrupt the INI). When base_hash is sent and
+// the macros on disk no longer match it, the write is refused with 409 so macro
+// changes made since the editor loaded (e.g. by the game client) are never
+// clobbered. Changes to the rest of the file don't matter: they are kept. Returns the reparsed macros.
 func (h *zealHandler) updateMacros(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Character      string             `json:"character"`
-		Buttons        []zeal.MacroButton `json:"buttons"`
-		BaseModifiedAt *time.Time         `json:"base_modified_at"`
+		Character string             `json:"character"`
+		Buttons   []zeal.MacroButton `json:"buttons"`
+		BaseHash  string             `json:"base_hash"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -836,25 +836,25 @@ func (h *zealHandler) updateMacros(w http.ResponseWriter, r *http.Request) {
 	}
 
 	path := zeal.MacroPath(cfg.EQPath, body.Character)
-	info, err := os.Stat(path)
+	current, err := zeal.ParseMacros(path, body.Character)
 	if err != nil {
 		if os.IsNotExist(err) {
 			writeError(w, http.StatusBadRequest, fmt.Sprintf("no _pq.proj.ini for %s yet — log in once so the client creates it", body.Character))
 		} else {
 			// A permission error / unreadable path is a real failure, not "the
 			// file hasn't been created yet".
-			writeError(w, http.StatusInternalServerError, fmt.Sprintf("stat config file: %s", err))
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("read config file: %s", err))
 		}
 		return
 	}
-	if body.BaseModifiedAt != nil && !info.ModTime().Equal(*body.BaseModifiedAt) {
-		writeError(w, http.StatusConflict, fmt.Sprintf("%s's config file changed on disk since it was loaded — Refresh to pick up the latest macros, then reapply your edits", body.Character))
+	if body.BaseHash != "" && body.BaseHash != current.Hash {
+		writeError(w, http.StatusConflict, fmt.Sprintf("%s's macros changed on disk since they were loaded", body.Character))
 		return
 	}
 
 	mf := &zeal.MacroFile{Character: body.Character, Buttons: body.Buttons}
 	if err := zeal.WriteMacros(path, mf); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to write macros")
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("failed to write macros: %s", err))
 		return
 	}
 

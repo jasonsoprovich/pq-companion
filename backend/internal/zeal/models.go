@@ -152,6 +152,10 @@ type MacroFile struct {
 	Character  string        `json:"character"`
 	ExportedAt time.Time     `json:"exported_at"`
 	Buttons    []MacroButton `json:"buttons"`
+	// Hash identifies the parsed buttons, so an editor can tell whether the
+	// macros changed on disk. The file's mtime can't: the client rewrites the
+	// file for its other settings, and a network share can report a stale one.
+	Hash string `json:"hash"`
 }
 
 // AllMacrosResponse is returned by GET /api/zeal/macros/all.

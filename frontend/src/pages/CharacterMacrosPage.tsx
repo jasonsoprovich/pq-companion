@@ -27,6 +27,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import {
+  ApiError,
   getAllMacros,
   getPage10Keybinds,
   getTextColors,
@@ -142,6 +143,25 @@ function fileIsDirty(a: MacroFile | null, b: MacroFile | null): boolean {
         .map((bt) => [bt.page, bt.button, bt.name, bt.color, bt.lines]),
     )
   return norm(a) !== norm(b)
+}
+
+// Put the slots edited since `base` was loaded onto `fresh`, a newer copy of
+// the same character's macros. Slots the user never touched come from `fresh`.
+function rebaseEdits(edited: MacroFile, base: MacroFile, fresh: MacroFile): MacroFile {
+  const byKey = (f: MacroFile): Map<number, MacroButton> =>
+    new Map(f.buttons.map((b) => [keyOf(b.page, b.button), b]))
+  const mine = byKey(edited)
+  const old = byKey(base)
+  const next = byKey(fresh)
+  const sig = (b: MacroButton | undefined): string =>
+    b ? JSON.stringify([b.name, b.color, b.lines]) : ''
+  for (const key of new Set([...mine.keys(), ...old.keys()])) {
+    const b = mine.get(key)
+    if (sig(b) === sig(old.get(key))) continue
+    if (b) next.set(key, b)
+    else next.delete(key)
+  }
+  return { ...fresh, buttons: Array.from(next.values()) }
 }
 
 function cssColor(c: MacroColor | undefined): string | null {
@@ -946,10 +966,13 @@ export default function CharacterMacrosPage(): React.ReactElement {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Character whose save was refused because their macros changed on disk.
+  const [conflict, setConflict] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ page: number; button: number } | null>(null)
   const [confirmAction, setConfirmAction] = useState<
     | { type: 'save' }
     | { type: 'cancel' }
+    | { type: 'refresh' }
     | { type: 'reset-page1' }
     | { type: 'relocate-conflict'; mode: 'move' | 'clone'; source: MacroButton; destPage: number; destButton: number }
     | null
@@ -978,6 +1001,7 @@ export default function CharacterMacrosPage(): React.ReactElement {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
+    setConflict(null)
     // Neither call passes include_hidden: characters hidden from the Active
     // Characters page are excluded from the ribbon here, same as every other
     // page's character strip.
@@ -1030,6 +1054,9 @@ export default function CharacterMacrosPage(): React.ReactElement {
   const filenames = useMemo(() => files.map((f) => f.character), [files])
   const originalViewedFile = originalFiles.find((f) => f.character === viewed) ?? null
   const dirty = fileIsDirty(viewedFile, originalViewedFile)
+  const dirtyNames = files
+    .filter((f) => fileIsDirty(f, originalFiles.find((o) => o.character === f.character) ?? null))
+    .map((f) => f.character)
 
   const buttonsByKey = useMemo(() => {
     const m = new Map<number, MacroButton>()
@@ -1153,14 +1180,16 @@ export default function CharacterMacrosPage(): React.ReactElement {
     if (!viewedFile) return
     setSaving(true)
     setError(null)
+    setConflict(null)
     // Drop page-1 slots still holding their pristine built-in default — EQ
     // supplies those itself, so writing them would only bloat the file. Ones
     // the user edited or moved no longer match and are kept.
     const toSave = viewedFile.buttons.filter((b) => !isPage1Default(b))
-    // exported_at is the file's mtime when loaded; the backend refuses the
-    // write (409) if the file changed on disk since, so a stale editor never
-    // clobbers edits the game client (or anything else) made meanwhile.
-    updateMacros(viewedFile.character, toSave, viewedFile.exported_at)
+    // hash fingerprints the macros as loaded; the backend refuses the write
+    // (409) if they changed on disk since, so a stale editor never clobbers
+    // edits the game client (or anything else) made meanwhile.
+    const character = viewedFile.character
+    updateMacros(character, toSave, viewedFile.hash)
       .then((res) => {
         if (!res.macros) return
         // Re-seed page-1 defaults into the round-tripped file so the editor
@@ -1172,11 +1201,49 @@ export default function CharacterMacrosPage(): React.ReactElement {
           return deepCloneFiles([...without, saved])
         })
       })
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => {
+        if (err instanceof ApiError && err.status === 409) setConflict(character)
+        else setError(`Save failed, your edits are still here: ${err.message}`)
+      })
       .finally(() => {
         setSaving(false)
         setConfirmAction(null)
       })
+  }
+
+  // After a refused save: load what is on disk now and put the user's edited
+  // slots back on top, ready to be saved again.
+  function handleKeepEdits(): void {
+    const character = conflict
+    if (!character) return
+    setSaving(true)
+    setError(null)
+    getAllMacros()
+      .then((res) => {
+        const disk = (res.characters ?? []).find((f) => f.character === character)
+        if (!disk) {
+          setError(`Could not read ${character}'s macros from disk. Your edits are still here.`)
+          return
+        }
+        const fresh = withPage1Defaults(disk)
+        const base = originalFiles.find((f) => f.character === character)
+        setFiles((prev) =>
+          prev.map((f) => (f.character === character ? rebaseEdits(f, base ?? fresh, fresh) : f)),
+        )
+        setOriginalFiles((prev) => [
+          ...prev.filter((f) => f.character !== character),
+          ...deepCloneFiles([fresh]),
+        ])
+        setConflict(null)
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setSaving(false))
+  }
+
+  function handleRefresh(): void {
+    setConfirmAction(null)
+    load()
+    setBindsReload((n) => n + 1)
   }
 
   function handleCancel(): void {
@@ -1307,7 +1374,7 @@ export default function CharacterMacrosPage(): React.ReactElement {
           <Download size={12} className={importing ? 'animate-pulse' : ''} /> Import
         </button>
         <button
-          onClick={() => { load(); setBindsReload((n) => n + 1) }}
+          onClick={() => (dirtyNames.length > 0 ? setConfirmAction({ type: 'refresh' }) : handleRefresh())}
           disabled={saving}
           className="flex items-center gap-1 rounded px-2 py-1 text-xs disabled:opacity-40"
           style={{ color: 'var(--color-muted-foreground)' }}
@@ -1383,9 +1450,42 @@ export default function CharacterMacrosPage(): React.ReactElement {
           </div>
         )}
         {!loading && error && (
-          <p className="py-12 text-center text-sm" style={{ color: 'var(--color-danger, #ef4444)' }}>
+          <p
+            className={viewedFile ? 'mb-3 text-xs' : 'py-12 text-center text-sm'}
+            style={{ color: 'var(--color-danger, #ef4444)' }}
+          >
             {error}
           </p>
+        )}
+        {!loading && conflict && conflict === viewed && (
+          <div
+            className="mb-3 rounded border px-3 py-2 text-xs"
+            style={{ borderColor: 'var(--color-danger, #ef4444)', color: 'var(--color-foreground)' }}
+          >
+            <p>
+              <b>Not saved.</b> {conflict}&rsquo;s macros changed on disk since they were loaded
+              here, most likely because the game saved them. Your edits are still here.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                onClick={handleKeepEdits}
+                disabled={saving}
+                className="rounded px-2 py-1 text-xs font-medium disabled:opacity-40"
+                style={{ backgroundColor: 'var(--color-primary)', color: 'var(--color-primary-foreground, #fff)' }}
+                title="Load the latest macros from disk and put your edited slots back on top"
+              >
+                Load latest, keep my edits
+              </button>
+              <button
+                onClick={() => (dirtyNames.length > 0 ? setConfirmAction({ type: 'refresh' }) : handleRefresh())}
+                disabled={saving}
+                className="rounded px-2 py-1 text-xs disabled:opacity-40"
+                style={{ color: 'var(--color-muted-foreground)', border: '1px solid var(--color-border)' }}
+              >
+                Discard my edits
+              </button>
+            </div>
+          </div>
         )}
         {!loading && !error && filenames.length === 0 && (
           <div className="py-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
@@ -1393,7 +1493,7 @@ export default function CharacterMacrosPage(): React.ReactElement {
             by the EverQuest client — log in at least once to generate it.
           </div>
         )}
-        {!loading && !error && viewedFile && (
+        {!loading && viewedFile && (
           <>
             <div className="mb-2 flex items-start gap-3">
               <p className="flex-1 text-[11px]" style={{ color: 'var(--color-muted)' }}>
@@ -1537,6 +1637,22 @@ export default function CharacterMacrosPage(): React.ReactElement {
             <p>
               Revert unsaved changes to <code>{viewedFile.character}</code>'s macros? The .ini
               file on disk is unaffected.
+            </p>
+          }
+          onCancel={() => setConfirmAction(null)}
+        />
+      )}
+
+      {confirmAction?.type === 'refresh' && (
+        <ConfirmModal
+          title="Discard changes and reload?"
+          confirmLabel="Reload"
+          tone="danger"
+          onConfirm={handleRefresh}
+          message={
+            <p>
+              Reloading from disk discards unsaved macro changes for{' '}
+              <b>{dirtyNames.join(', ')}</b>.
             </p>
           }
           onCancel={() => setConfirmAction(null)}
