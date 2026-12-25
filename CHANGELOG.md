@@ -9,6 +9,18 @@ Newest first. To add a new release, prepend a new `## vX.Y.Z — YYYY-MM-DD`
 section at the top — the `discord-notify` workflow picks up the topmost
 section automatically.
 
+## v1.0.13 — 2026-12-24
+
+NPC spells cast on you no longer show up as your own timers, a new character can be added to all your triggers at once, and the macro editor keeps your edits when a save can't go through.
+
+### Highlights
+- **Add a character to many triggers** — Bulk Edit on the Triggers page can now add or remove a character across every trigger you select, so setting up a new character takes one step. Triggers that already fire for everyone are left alone, and a trigger's only character can't be removed, since an empty list means everyone.
+
+### Fixes
+- **NPC spells on your timers** — when an NPC cast Bond of Death on you, the Necromancer pack could show it as your DoT on that NPC. It now shows as being on you, and **Only show spells I cast** hides it. That setting used to cover only buffs; it now covers DoTs and debuffs cast on you too, such as an NPC's Pyrocruor.
+- **DoT timers cleared early** — an NPC's DoT fading from you no longer ends your own timer for the same spell on a mob.
+- **Macro editor saves** — the game rewriting other settings in your character's file no longer blocks a save. If your macros themselves changed on disk, your edits stay on screen with a **Load latest, keep my edits** button, instead of the whole grid being replaced by an error. Refresh asks before discarding unsaved edits, and a failed save shows the reason.
+
 ## v1.0.12 — 2026-12-23
 
 Trigger alert text and overlay windows can be placed to the exact pixel, without the drift of a drag, and self-only illusions now last their full hour on your timers.
