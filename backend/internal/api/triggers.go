@@ -1449,12 +1449,15 @@ type bulkActionsRequest struct {
 	TriggerIDs []string `json:"trigger_ids"`
 	// Operation: "apply_template" replaces each trigger's actions with
 	// Actions; "tts_to_sound" converts text_to_speech actions (and,
-	// optionally, TTS timer alerts) to play_sound with SoundPath/Volume.
+	// optionally, TTS timer alerts) to play_sound with SoundPath/Volume;
+	// "add_character" / "remove_character" edit each trigger's character
+	// list with Character.
 	Operation          string           `json:"operation"`
 	Actions            []trigger.Action `json:"actions"`
 	SoundPath          string           `json:"sound_path"`
 	Volume             float64          `json:"volume"`
 	IncludeTimerAlerts bool             `json:"include_timer_alerts"`
+	Character          string           `json:"character"`
 }
 
 func (h *triggerHandler) bulkEditActions(w http.ResponseWriter, r *http.Request) {
@@ -1473,9 +1476,16 @@ func (h *triggerHandler) bulkEditActions(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "sound_path is required")
 		return
 	}
+	req.Character = strings.TrimSpace(req.Character)
+	if (req.Operation == "add_character" || req.Operation == "remove_character") && req.Character == "" {
+		writeError(w, http.StatusBadRequest, "character is required")
+		return
+	}
 	var res *trigger.BulkResult
 	var err error
 	switch req.Operation {
+	case "add_character", "remove_character":
+		res, err = trigger.BulkEditCharacter(h.store, req.TriggerIDs, req.Character, req.Operation == "add_character")
 	case "apply_template":
 		res, err = trigger.BulkApplyActions(h.store, req.TriggerIDs, req.Actions)
 	case "tts_to_sound":
@@ -1485,7 +1495,7 @@ func (h *triggerHandler) bulkEditActions(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	// Reload regardless of outcome: a mid-loop failure may have committed some
-	// updates, so the running engine must re-sync with the DB either way. Both
+	// updates, so the running engine must re-sync with the DB either way. All
 	// bulk ops are idempotent, so a retry after a partial failure is safe.
 	h.engine.Reload()
 	if err != nil {

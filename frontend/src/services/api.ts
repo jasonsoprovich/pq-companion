@@ -156,6 +156,13 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/** A failed write, with the HTTP status so callers can spot a 409 conflict. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
 async function put<T>(path: string, body: unknown): Promise<T> {
   const baseUrl = await getBackendBaseUrl()
   const res = await fetch(`${baseUrl}${path}`, {
@@ -165,7 +172,7 @@ async function put<T>(path: string, body: unknown): Promise<T> {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error ?? res.statusText)
+    throw new ApiError(err.error ?? res.statusText, res.status)
   }
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
@@ -1480,12 +1487,12 @@ export function getAllMacros(includeHidden = false): Promise<AllMacrosResponse> 
 export function updateMacros(
   character: string,
   buttons: MacroButton[],
-  baseModifiedAt?: string,
+  baseHash?: string,
 ): Promise<ZealMacrosResponse> {
   return put<ZealMacrosResponse>('/api/zeal/macros', {
     character,
     buttons,
-    base_modified_at: baseModifiedAt ?? null,
+    base_hash: baseHash ?? '',
   })
 }
 
@@ -4353,6 +4360,19 @@ export function bulkConvertTTSToSound(
     sound_path: soundPath,
     volume,
     include_timer_alerts: includeTimerAlerts,
+  })
+}
+
+/** Add a character to (or remove it from) many triggers' character lists. */
+export function bulkEditCharacter(
+  triggerIds: string[],
+  character: string,
+  add: boolean,
+): Promise<BulkResult> {
+  return post<BulkResult>('/api/triggers/bulk-actions', {
+    trigger_ids: triggerIds,
+    operation: add ? 'add_character' : 'remove_character',
+    character,
   })
 }
 

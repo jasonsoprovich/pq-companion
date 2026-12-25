@@ -17,16 +17,18 @@ import {
   listActionTemplates,
   bulkApplyActions,
   bulkConvertTTSToSound,
+  bulkEditCharacter,
 } from '../services/api'
 import { playSoundForTest, stopTestPlayback } from '../services/audio'
 import type { Action, ActionTemplate, BulkResult, Trigger, TriggerCategory } from '../types/trigger'
 import { matchesSearch } from '../lib/textSearch'
 
-type BulkOperation = 'tts_to_sound' | 'apply_template'
+type BulkOperation = 'tts_to_sound' | 'apply_template' | 'character'
 
 interface BulkActionsModalProps {
   triggers: Trigger[]
   categories: TriggerCategory[]
+  characters: string[]
   onClose: () => void
   onApplied: (result: BulkResult) => void
 }
@@ -47,6 +49,7 @@ type CatState = 'none' | 'some' | 'all'
 /**
  * Bulk action editor: hand-pick the triggers to edit — grouped by category
  * with per-trigger checkboxes and tri-state category toggles — then either
+ * add or remove a character,
  * convert every text-to-speech alert to a sound file (the "packs ship TTS
  * but I use sounds" fix) or stamp a saved action template onto every trigger
  * selected.
@@ -54,6 +57,7 @@ type CatState = 'none' | 'some' | 'all'
 export default function BulkActionsModal({
   triggers,
   categories,
+  characters,
   onClose,
   onApplied,
 }: BulkActionsModalProps): React.ReactElement {
@@ -70,6 +74,8 @@ export default function BulkActionsModal({
   const [soundPath, setSoundPath] = useState('')
   const [volume, setVolume] = useState(100)
   const [includeTimerAlerts, setIncludeTimerAlerts] = useState(true)
+  const [character, setCharacter] = useState('')
+  const [addCharacter, setAddCharacter] = useState(true)
   const [playing, setPlaying] = useState(false)
   const [applying, setApplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -135,13 +141,24 @@ export default function BulkActionsModal({
     (includeTimerAlerts &&
       (t.timer_alerts ?? []).some((a) => a.type === 'text_to_speech'))
 
+  // Mirrors BulkEditCharacter: an empty list already means every character, and
+  // a trigger's only character can't be removed (that would mean everyone).
+  const characterEditApplies = (t: Trigger) => {
+    const list = t.characters ?? []
+    if (!character || list.length === 0) return false
+    return addCharacter
+      ? !list.includes(character)
+      : list.includes(character) && list.length > 1
+  }
+
   const affected = useMemo(
-    () =>
-      operation === 'tts_to_sound'
-        ? selectedTriggers.filter(hasTTS)
-        : selectedTriggers,
+    () => {
+      if (operation === 'tts_to_sound') return selectedTriggers.filter(hasTTS)
+      if (operation === 'character') return selectedTriggers.filter(characterEditApplies)
+      return selectedTriggers
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedTriggers, operation, includeTimerAlerts],
+    [selectedTriggers, operation, includeTimerAlerts, character, addCharacter],
   )
 
   const toggleOne = (id: string) =>
@@ -178,13 +195,19 @@ export default function BulkActionsModal({
       return next
     })
 
+  const everyoneCount = selectedTriggers.filter((t) => !t.characters?.length).length
+  const onlyCount = selectedTriggers.filter(
+    (t) => t.characters?.length === 1 && t.characters[0] === character,
+  ).length
+
   const template = templates.find((t) => t.id === templateId)
   const canBrowse =
     typeof window !== 'undefined' && !!window.electron?.dialog?.selectSoundFile
   const canApply =
     affected.length > 0 &&
     !applying &&
-    (operation === 'tts_to_sound' ? soundPath.trim().length > 0 : !!template)
+    (operation === 'character' ||
+      (operation === 'tts_to_sound' ? soundPath.trim().length > 0 : !!template))
 
   const handleBrowse = async () => {
     const picked = await window.electron?.dialog?.selectSoundFile()
@@ -208,7 +231,9 @@ export default function BulkActionsModal({
     setError(null)
     const ids = affected.map((t) => t.id)
     const req =
-      operation === 'tts_to_sound'
+      operation === 'character'
+        ? bulkEditCharacter(ids, character, addCharacter)
+        : operation === 'tts_to_sound'
         ? bulkConvertTTSToSound(ids, soundPath.trim(), volume / 100, includeTimerAlerts)
         : bulkApplyActions(ids, template?.actions ?? [])
     req
@@ -258,7 +283,7 @@ export default function BulkActionsModal({
       >
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold" style={{ color: 'var(--color-foreground)' }}>
-            Bulk edit actions
+            Bulk edit triggers
           </p>
           <button onClick={() => !applying && onClose()} aria-label="Close">
             <X size={16} style={{ color: 'var(--color-muted)' }} />
@@ -453,10 +478,66 @@ export default function BulkActionsModal({
               </span>
             </span>
           </label>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="radio"
+              name="bulk-op"
+              checked={operation === 'character'}
+              onChange={() => setOperation('character')}
+              className="mt-0.5"
+            />
+            <span className="text-xs" style={{ color: 'var(--color-foreground)' }}>
+              Add or remove a character
+              <span className="block text-[10px]" style={{ color: 'var(--color-muted-foreground)' }}>
+                Changes who the selected triggers fire for. Everything else
+                stays as it is.
+              </span>
+            </span>
+          </label>
         </div>
 
         {/* Operation config */}
-        {operation === 'tts_to_sound' ? (
+        {operation === 'character' ? (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <select
+                value={addCharacter ? 'add' : 'remove'}
+                onChange={(e) => setAddCharacter(e.target.value === 'add')}
+                aria-label="Add or remove"
+                className="text-xs px-2 py-1.5 rounded"
+                style={selectStyle}
+              >
+                <option value="add">Add</option>
+                <option value="remove">Remove</option>
+              </select>
+              <select
+                value={character}
+                onChange={(e) => setCharacter(e.target.value)}
+                aria-label="Character"
+                className="flex-1 min-w-0 text-xs px-2 py-1.5 rounded"
+                style={selectStyle}
+              >
+                <option value="">Choose a character…</option>
+                {characters.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            {everyoneCount > 0 && (
+              <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                {everyoneCount} selected trigger{everyoneCount !== 1 ? 's' : ''} already
+                {everyoneCount === 1 ? ' fires' : ' fire'} for every character and won't change.
+              </p>
+            )}
+            {!addCharacter && character && onlyCount > 0 && (
+              <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
+                {onlyCount} selected trigger{onlyCount !== 1 ? 's' : ''} {onlyCount === 1 ? 'is' : 'are'} for{' '}
+                {character} only and won't change, because an empty list means every
+                character. Disable or delete {onlyCount === 1 ? 'it' : 'them'} instead.
+              </p>
+            )}
+          </div>
+        ) : operation === 'tts_to_sound' ? (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5">
               <input
@@ -550,7 +631,12 @@ export default function BulkActionsModal({
 
         {/* Preview + apply */}
         <p className="text-[11px]" style={{ color: 'var(--color-muted-foreground)' }}>
-          {operation === 'tts_to_sound' ? (
+          {operation === 'character' ? (
+            <>
+              {affected.length} of {selectedTriggers.length} selected trigger
+              {selectedTriggers.length !== 1 ? 's' : ''} will be changed.
+            </>
+          ) : operation === 'tts_to_sound' ? (
             <>
               {affected.length} of {selectedTriggers.length} selected trigger
               {selectedTriggers.length !== 1 ? 's' : ''} use
@@ -587,7 +673,9 @@ export default function BulkActionsModal({
             }}
           >
             {applying && <RefreshCw size={11} className="animate-spin" />}
-            {operation === 'tts_to_sound'
+            {operation === 'character'
+              ? `Update ${affected.length} trigger${affected.length !== 1 ? 's' : ''}`
+              : operation === 'tts_to_sound'
               ? `Convert ${affected.length} trigger${affected.length !== 1 ? 's' : ''}`
               : `Overwrite ${affected.length} trigger${affected.length !== 1 ? 's' : ''}`}
           </button>

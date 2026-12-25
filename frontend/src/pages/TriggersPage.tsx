@@ -2189,7 +2189,7 @@ export default function TriggersPage(): React.ReactElement {
                     color: 'var(--color-muted-foreground)',
                     border: '1px solid var(--color-border)',
                   }}
-                  title="Change actions on many triggers at once (e.g. convert TTS alerts to a sound file)"
+                  title="Change many triggers at once (e.g. add a character, or convert TTS alerts to a sound file)"
                 >
                   <SlidersHorizontal size={11} />
                   Bulk Edit
@@ -2829,6 +2829,7 @@ export default function TriggersPage(): React.ReactElement {
         <BulkActionsModal
           triggers={triggers}
           categories={categories}
+          characters={chars.map((c) => c.name)}
           onClose={() => setShowBulkEdit(false)}
           onApplied={(res) => {
             setShowBulkEdit(false)

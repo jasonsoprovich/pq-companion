@@ -110,7 +110,7 @@ When a built-in pack ships changes, a review panel on the Packs tab shows a per-
 
 ### Action templates & bulk editing
 
-Save an action as a template and apply it to many triggers at once instead of editing each one by hand. Bulk editing also covers converting text-to-speech alerts to sound (including timer alerts) across a whole selection, with control over exactly which triggers a bulk edit touches.
+Save an action as a template and apply it to many triggers at once instead of editing each one by hand. Bulk editing also covers converting text-to-speech alerts to sound (including timer alerts) across a whole selection, with control over exactly which triggers a bulk edit touches. To set up a new character, choose **Add or remove a character** to add them to every selected trigger in one go.
 
 ### Test with log replay
 

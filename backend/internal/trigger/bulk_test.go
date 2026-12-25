@@ -1,6 +1,9 @@
 package trigger
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestActionTemplates_CRUDAndSingleDefault(t *testing.T) {
 	s := openTestStore(t)
@@ -160,5 +163,47 @@ func TestBulkConvertTTSToSound_TimerAlertsOptOut(t *testing.T) {
 	}
 	if got.TimerAlerts[0].Type != TimerAlertTypeTextToSpeech {
 		t.Fatal("timer alert converted despite opt-out")
+	}
+}
+
+func TestBulkEditCharacter(t *testing.T) {
+	tests := []struct {
+		name string
+		have []string
+		add  bool
+		want []string
+	}{
+		{"add", []string{"Osui"}, true, []string{"Osui", "Newbie"}},
+		{"add already there", []string{"Newbie"}, true, []string{"Newbie"}},
+		{"add to everyone", nil, true, []string{}},
+		{"remove", []string{"Osui", "Newbie"}, false, []string{"Osui"}},
+		{"remove only character", []string{"Newbie"}, false, []string{"Newbie"}},
+		{"remove from everyone", nil, false, []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := openTestStore(t)
+			id, err := NewID()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Insert(&Trigger{ID: id, Name: "x", Pattern: "x", Characters: tt.have}); err != nil {
+				t.Fatal(err)
+			}
+			res, err := BulkEditCharacter(s, []string{id, "missing"}, "Newbie", tt.add)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Get(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got.Characters, tt.want) {
+				t.Errorf("characters = %v, want %v", got.Characters, tt.want)
+			}
+			if changed := !slices.Equal(tt.have, tt.want); (res.Updated == 1) != changed || res.Updated+res.Skipped != 2 {
+				t.Errorf("result = %+v, changed = %v", res, changed)
+			}
+		})
 	}
 }
