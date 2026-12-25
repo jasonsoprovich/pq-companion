@@ -133,3 +133,81 @@ func TestSelfLandIsMine_PipeSource(t *testing.T) {
 		t.Error("pipe source of the player should count as mine")
 	}
 }
+
+// An NPC casting a detrimental on the player isn't the player's cast, even
+// when the player just cast the same spell on that NPC.
+func TestSelfLand_OnlyMyCastsDropsNPCDetrimental(t *testing.T) {
+	e := selfLandEngine(t, scopeCastByMe, -1, true)
+	castLocally(e, "Pyrocruor")
+	e.lastCastTarget = "a ghoulish revenant"
+	if landOnMe(e, "Pyrocruor") {
+		t.Error("an NPC's Pyrocruor on the player should be dropped")
+	}
+
+	off := selfLandEngine(t, scopeCastByMe, -1, false)
+	if !landOnMe(off, "Pyrocruor") {
+		t.Error("without the setting, detrimentals on the player stay")
+	}
+}
+
+const bondOfDeathID = 456
+
+func bondOnMe(seq uint64) logparser.LogEvent {
+	return landEvent(seq, logparser.SpellLandedData{
+		Kind: logparser.SpellLandedKindYou,
+		Candidates: []logparser.SpellLandedCandidate{
+			{SpellID: bondOfDeathID, SpellName: "Bond of Death"},
+			{SpellID: 1816, SpellName: "Soul Well"},
+		},
+	})
+}
+
+func startBond(e *Engine, target string) {
+	e.StartExternal("Bond of Death", "dot", 54, 0, time.Now(), nil, bondOfDeathID, target, "", false, "", false)
+}
+
+// The Necromancer pack's Bond of Death trigger matches "You feel your life
+// force drain away." and is handed the combat target. The row must not claim
+// the player's DoT is on the mob that cast it.
+func TestTriggerOnSelfLand_NotBoundToCombatTarget(t *testing.T) {
+	const mob = "a ghoulish revenant"
+	for _, onlyMine := range []bool{true, false} {
+		e := selfLandEngine(t, scopeCastByMe, -1, onlyMine)
+		e.PrimeLands([]logparser.LogEvent{bondOnMe(1)})
+		e.SetLineSeq(1)
+		startBond(e, mob)
+		_, onMe := e.timers[timerKey("Bond of Death", "Batt")]
+		if onMe == onlyMine || len(e.timers) > 1 || (onlyMine && len(e.timers) != 0) {
+			t.Errorf("onlyMine=%v: timers = %v", onlyMine, keysOf(e.timers))
+		}
+		e.EndBatch()
+
+		// Any other line (the player's own Bond landing on the mob) is untouched.
+		e.ClearAll()
+		startBond(e, mob)
+		if _, ok := e.timers[timerKey("Bond of Death", mob)]; !ok {
+			t.Errorf("onlyMine=%v: own cast on the mob missing: %v", onlyMine, keysOf(e.timers))
+		}
+	}
+}
+
+// "The bond fades." prints when the DoT leaves the player, so it must not end
+// the player's own Bond of Death on a mob.
+func TestStopExternalOnLine_SelfFadeKeepsMobTimer(t *testing.T) {
+	e := selfLandEngine(t, scopeCastByMe, -1, false)
+	add := func(target string) {
+		key := timerKey("Bond of Death", target)
+		e.timers[key] = &ActiveTimer{ID: key, SpellName: "Bond of Death", SpellID: bondOfDeathID,
+			TargetName: target, Category: CategoryDot, ExpiresAt: time.Now().Add(time.Minute)}
+	}
+	add("a ghoulish revenant")
+	add("Batt")
+	e.StopExternalOnLine("Bond of Death", bondOfDeathID, "The bond fades.")
+	if _, ok := e.timers[timerKey("Bond of Death", "a ghoulish revenant")]; !ok || len(e.timers) != 1 {
+		t.Errorf("want only the mob's timer left, got %v", keysOf(e.timers))
+	}
+	e.StopExternalOnLine("Bond of Death", bondOfDeathID, "Your target resisted the Bond of Death spell.")
+	if len(e.timers) != 0 {
+		t.Errorf("other worn-off lines still clear the timer, got %v", keysOf(e.timers))
+	}
+}

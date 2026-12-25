@@ -76,7 +76,7 @@ export function SharedTimerSettings({ config, setConfig }: TimerSettingsProps): 
           Tracking scope
         </p>
         <p className="mb-2 text-xs" style={{ color: 'var(--color-muted-foreground)' }}>
-          <b>Self only</b> tracks buffs landing on you, including ones other players cast on you. <b>Cast by me</b> (default) also includes anything you cast on others — without the noise of other players buffing each other. <b>Anyone</b> tracks every recognised land, useful when you want to see e.g. another enchanter's debuff on a raid mob. To hide buffs others cast on you, turn on <b>Only show spells I cast</b> below. (Ignored in <b>Triggers only</b> mode.)
+          <b>Self only</b> tracks buffs landing on you, including ones other players cast on you. <b>Cast by me</b> (default) also includes anything you cast on others — without the noise of other players buffing each other. <b>Anyone</b> tracks every recognised land, useful when you want to see e.g. another enchanter's debuff on a raid mob. To hide spells others cast on you, turn on <b>Only show spells I cast</b> below. (Ignored in <b>Triggers only</b> mode.)
         </p>
         <div className="flex gap-2">
           {([
@@ -153,7 +153,7 @@ export function SharedTimerSettings({ config, setConfig }: TimerSettingsProps): 
               Only show spells I cast
             </span>
             <span className="block text-xs" style={{ color: 'var(--color-muted-foreground)' }}>
-              Hides buffs other players cast on you (another cleric's Symbol, a shadow knight's group recourse) so only your own casts show. Item procs that never show a &ldquo;You begin casting&rdquo; line are hidden too unless Zeal reports them as yours. Applies to <b>Self only</b> and <b>Cast by me</b>; ignored with <b>Anyone</b>.
+              Hides spells others cast on you (another cleric's Symbol, a shadow knight's group recourse, an NPC's Pyrocruor) so only your own casts show. Item procs that never show a &ldquo;You begin casting&rdquo; line are hidden too unless Zeal reports them as yours. Applies to <b>Self only</b> and <b>Cast by me</b>; ignored with <b>Anyone</b>.
             </span>
           </span>
         </label>

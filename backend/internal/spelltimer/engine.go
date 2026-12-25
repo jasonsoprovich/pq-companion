@@ -557,7 +557,7 @@ type Engine struct {
 	// timer (user's per-spell "hide" override). nil = nothing hidden.
 	hiddenDetrimFn func(spellName string) bool
 	// onlyMyCastsFn reports the "Only show spells I cast" setting: under
-	// self/cast_by_me scope, drop buffs that land on the player but came
+	// self/cast_by_me scope, drop spells that land on the player but came
 	// from someone else. nil (the default) keeps them.
 	onlyMyCastsFn func() bool
 	// expiredKeepFn returns how long a kept-expired timer lingers before
@@ -737,9 +737,12 @@ type Engine struct {
 	// recent actions, the correlation computed for each spell land of the
 	// log batch being dispatched (by line Seq), the Seq of the raw line the
 	// trigger engine is matching right now, and our own spawn id.
-	spellActions   []*spellAction
-	landCorr       map[uint64]landCorrelation
-	curLineSeq     uint64
+	spellActions []*spellAction
+	landCorr     map[uint64]landCorrelation
+	curLineSeq   uint64
+	// selfLands holds, per line of the current batch that landed on the
+	// player, the spell ids its text could be (see lineLandsOnSelf).
+	selfLands      map[uint64]map[int]bool
 	selfSpawnID    int
 	lastActionAt   time.Time
 	unmatchedLands int
@@ -1574,6 +1577,21 @@ func (e *Engine) startExternal(name string, category string, durationSecs, displ
 	if spellID > 0 && e.db != nil {
 		if s, err := e.db.GetSpell(spellID); err == nil && s != nil {
 			spell = s
+			// The matched line may be this detrimental landing on the player,
+			// e.g. a revenant's Bond of Death. The line names no target, so
+			// the trigger engine filled in the current combat target, which
+			// showed the mob's own spell as the player's DoT on that mob. Put
+			// it on the player, or drop it under "Only show spells I cast".
+			// A boss recast timer (targetIsCaster) is about the caster.
+			if isDetrimentalCategory(cat) && !targetIsCaster && e.lineLandsOnSelf(spell) {
+				if e.trackingScope() != scopeAnyone && e.onlyMyCasts() &&
+					!e.selfLandIsMine(landCorrelation{}, spell.Name, spell) {
+					slog.Debug("timer-debug: external start skipped (only my casts, cast by someone else)",
+						"name", name)
+					return true // not an if-idle refusal: the trigger's alerts still fire
+				}
+				targetName = e.activePlayerName()
+			}
 			// A custom timer's duration is whatever the trigger author typed
 			// (often a recast/cooldown, not the spell's buff duration) even
 			// when it's linked back to a spell for its icon — e.g. a "New
@@ -1822,6 +1840,34 @@ func (e *Engine) StopExternal(name string, spellID int) {
 	delete(e.pendingArms, name)
 	e.mu.Unlock()
 	e.removeBySpellNameOrID(name, spellID)
+}
+
+// StopExternalOnLine is StopExternal for a worn-off pattern that matched line.
+// A detrimental's spell_fades text ("Your blood cools.") prints only for the
+// creature it fades from, so it ends the copy on the player and says nothing
+// about the player's own cast of that spell still running on a mob.
+func (e *Engine) StopExternalOnLine(name string, spellID int, line string) {
+	if spellID > 0 && e.db != nil {
+		s, err := e.db.GetSpell(spellID)
+		if err == nil && s != nil && s.GoodEffect == 0 && s.SpellFades != "" && s.SpellFades == line {
+			e.removeDetrimentalFromSelf(name, spellID)
+			return
+		}
+	}
+	e.StopExternal(name, spellID)
+}
+
+// removeDetrimentalFromSelf ends a spell's timers except detrimental rows
+// bound to someone other than the player.
+func (e *Engine) removeDetrimentalFromSelf(name string, spellID int) {
+	self := normalizeNPCName(e.activePlayerName())
+	e.removeMatchingTimers(func(t *ActiveTimer) bool {
+		if t.SpellName != name && t.SpellID != spellID {
+			return false
+		}
+		return !isDetrimentalCategory(t.Category) || t.TargetName == "" ||
+			normalizeNPCName(t.TargetName) == self
+	})
 }
 
 // hasPendingArm reports whether a trigger armed a deferred-render timer for
@@ -2122,7 +2168,7 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 	// scope=anyone + class filter watch every enchanter's mez/tash landing
 	// on any mob, not just their own.
 	//
-	// Both self and cast_by_me keep every buff landing on the player, whoever
+	// Both self and cast_by_me keep every spell landing on the player, whoever
 	// cast it. "Only show spells I cast" (onlyMyCasts) narrows that to the
 	// player's own casts; see selfLandIsMine.
 	selfMine := isSelfTarget && e.selfLandIsMine(corr, spellName, spell)
@@ -2147,11 +2193,6 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 				}
 			}
 		}
-		if isSelfTarget && !selfMine && e.trackingScope() != scopeAnyone && e.onlyMyCasts() {
-			slog.Debug("timer-debug: spell-landed skipped (only my casts, cast by someone else)",
-				"spell", spellName, "target", target)
-			return
-		}
 
 	default:
 		if e.trackingScope() != scopeAnyone && !isSelfTarget {
@@ -2161,6 +2202,11 @@ func (e *Engine) onSpellLandedSeq(landedAt time.Time, seq uint64, data logparser
 				return
 			}
 		}
+	}
+	if isSelfTarget && !selfMine && e.trackingScope() != scopeAnyone && e.onlyMyCasts() {
+		slog.Debug("timer-debug: spell-landed skipped (only my casts, cast by someone else)",
+			"spell", spellName, "target", target, "category", cat)
+		return
 	}
 
 	// Optional class filter: drop buffs/detrimentals the player's class
@@ -3592,6 +3638,14 @@ func (e *Engine) removeBySpellNameOrID(spellName string, spellID int) {
 	if spellName == "" && spellID <= 0 {
 		return
 	}
+	e.removeMatchingTimers(func(t *ActiveTimer) bool {
+		return t.SpellName == spellName || (spellID > 0 && t.SpellID == spellID)
+	})
+}
+
+// removeMatchingTimers ends the timers match accepts, by the rules described
+// on removeBySpellNameOrID.
+func (e *Engine) removeMatchingTimers(match func(*ActiveTimer) bool) {
 	now := time.Now()
 	keep := e.keepExpired()
 	e.mu.Lock()
@@ -3599,7 +3653,7 @@ func (e *Engine) removeBySpellNameOrID(spellName string, spellID int) {
 	allDetrimental := true
 	allStacked := true
 	for k, t := range e.timers {
-		if t.SpellName == spellName || (spellID > 0 && t.SpellID == spellID) {
+		if match(t) {
 			matches = append(matches, k)
 			if !isDetrimentalCategory(t.Category) {
 				allDetrimental = false

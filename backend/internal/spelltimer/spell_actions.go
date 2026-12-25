@@ -131,13 +131,24 @@ func (e *Engine) PrimeLands(events []logparser.LogEvent) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.landCorr = nil
+	e.selfLands = nil
 	for _, ev := range events {
 		switch ev.Type {
 		case logparser.EventZone:
 			e.spellActions = nil
 		case logparser.EventSpellLanded:
 			data, ok := ev.Data.(logparser.SpellLandedData)
-			if !ok || ev.Seq == 0 || data.Kind == logparser.SpellLandedKindYou || data.TargetName == "" {
+			if !ok || ev.Seq == 0 {
+				continue
+			}
+			if data.Kind == logparser.SpellLandedKindYou {
+				if e.selfLands == nil {
+					e.selfLands = make(map[uint64]map[int]bool)
+				}
+				e.selfLands[ev.Seq] = landSpellIDs(data)
+				continue
+			}
+			if data.TargetName == "" {
 				continue
 			}
 			c, found := e.correlateLandLocked(data, now)
@@ -157,6 +168,33 @@ func (e *Engine) PrimeLands(events []logparser.LogEvent) {
 	}
 }
 
+// landSpellIDs is every spell id a land text could be.
+func landSpellIDs(data logparser.SpellLandedData) map[int]bool {
+	ids := map[int]bool{}
+	if data.SpellID > 0 {
+		ids[data.SpellID] = true
+	}
+	for _, cand := range data.Candidates {
+		if cand.SpellID > 0 {
+			ids[cand.SpellID] = true
+		}
+	}
+	return ids
+}
+
+// lineLandsOnSelf reports whether the raw line triggers are matching right
+// now is a player-castable detrimental, spell, landing on the player ("You
+// feel your life force drain away."). Spells no class can cast are left out:
+// a trigger for one is deliberately about an NPC's cast.
+func (e *Engine) lineLandsOnSelf(spell *db.Spell) bool {
+	if spell == nil || spell.GoodEffect != 0 || isItemClicky(spell) {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.curLineSeq != 0 && e.selfLands[e.curLineSeq][spell.ID]
+}
+
 // SetLineSeq records the Seq of the raw line about to be matched by the
 // trigger engine (0 once the batch's raw lines are done), so a trigger timer
 // started while matching it reads that line's correlation.
@@ -171,6 +209,7 @@ func (e *Engine) SetLineSeq(seq uint64) {
 func (e *Engine) EndBatch() {
 	e.mu.Lock()
 	e.landCorr = nil
+	e.selfLands = nil
 	e.curLineSeq = 0
 	e.mu.Unlock()
 }
@@ -281,6 +320,11 @@ func (e *Engine) castByMeFor(c landCorrelation, spellName, target string, spell 
 // recorded at cast time may be whoever the player had selected. Buffs with no
 // "You begin casting" line (item procs) count as someone else's without the
 // pipe.
+//
+// A detrimental is the exception on the target: one the player just cast went
+// to a mob, so the same spell landing on the player is that mob (or another
+// player) casting it back. It counts as the player's own only when the pipe
+// showed the player targeting themselves, or the spell is self-only.
 func (e *Engine) selfLandIsMine(c landCorrelation, spellName string, spell *db.Spell) bool {
 	if c.sourceID != 0 {
 		e.mu.Lock()
@@ -295,7 +339,16 @@ func (e *Engine) selfLandIsMine(c landCorrelation, spellName string, spell *db.S
 			return e.recentSelfCastMatches(parent, "", false)
 		}
 	}
-	return e.recentSelfCastMatches(spellName, "", false)
+	if !e.recentSelfCastMatches(spellName, "", false) {
+		return false
+	}
+	if spell.GoodEffect != 0 || spell.TargetType == targetTypeSelf {
+		return true
+	}
+	self := normalizeNPCName(e.activePlayerName())
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return normalizeNPCName(e.lastCastTarget) == self
 }
 
 // correlatedToken returns targetName tagged with the spawn id the actions

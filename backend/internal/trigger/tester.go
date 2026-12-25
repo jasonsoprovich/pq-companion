@@ -309,7 +309,7 @@ func (e *Engine) testLine(fc *fireContext, cs []compiled, character string, ts t
 				} else {
 					wtm.Status = LineStatusMatched
 					if fireEffects && e.sink != nil {
-						e.sink.StopExternal(key, spellID)
+						e.stopTimer(key, spellID, message)
 						wtm.Fired = true
 					}
 				}

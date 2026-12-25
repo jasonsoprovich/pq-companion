@@ -66,6 +66,23 @@ type PolicySink interface {
 	ClearContextTimers()
 }
 
+// FadeLineSink is optionally implemented by a TimerSink that wants the
+// matched line along with a worn-off stop, to tell a spell fading from the
+// player apart from one fading from its target. Checked by type assertion so
+// test sinks needn't implement it.
+type FadeLineSink interface {
+	StopExternalOnLine(name string, spellID int, line string)
+}
+
+// stopTimer stops a timer whose worn-off pattern matched line.
+func (e *Engine) stopTimer(key string, spellID int, line string) {
+	if fs, ok := e.sink.(FadeLineSink); ok {
+		fs.StopExternalOnLine(key, spellID, line)
+		return
+	}
+	e.sink.StopExternal(key, spellID)
+}
+
 // compiledExtra pairs one enabled ExtraPattern's compiled regex with its
 // per-pattern timer overrides, so a match knows which row's duration/spell
 // to apply.
@@ -509,7 +526,7 @@ func (e *Engine) Handle(timestamp time.Time, message string) {
 				if key != c.timerKey {
 					spellID = 0
 				}
-				e.sink.StopExternal(key, spellID)
+				e.stopTimer(key, spellID, message)
 			}
 		}
 	}
