@@ -159,6 +159,12 @@ func TestCommunityPackPatterns(t *testing.T) {
 		{"Caster Alerts", "Insufficient Mana", "Insufficient Mana to cast this spell!", true, "", 0},
 		{"Caster Alerts", "Stand to Cast", "You must be standing to cast a spell.", true, "", 0},
 		{"Caster Alerts", "Target Unaffected", "Your target looks unaffected.", true, "", 0},
+		// Rod of Mystical Transvergance line from Osui's log, 2026-05-06.
+		{"Caster Alerts", "Mod Rod", "You experience a mystical transvergance.  You have taken 450 points of damage.", true, "", 0},
+		{"Caster Alerts", "Mod Rod", "You modulate.  You have taken 225 points of damage.", true, "", 0},
+		{"Caster Alerts", "Mod Rod", "You modulate.", true, "", 0},
+		{"Caster Alerts", "Mod Rod", "Nukken experiences a mystical transvergance.", false, "", 0},
+		{"Caster Alerts", "Mod Rod", "Nukken modulates.", false, "", 0},
 
 		// ── Cure Alerts ─────────────────────────────────────────────────
 		// Line from Osui's log, PoEarthA 2026-12-06 (Shield of the Immaculate).

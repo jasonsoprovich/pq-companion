@@ -2969,12 +2969,13 @@ func GeneralTriggersPack() TriggerPack {
 }
 
 // CasterAlertsPack returns cast-failure alerts useful to every casting
-// class. Community-submitted (Vortikai); patterns verified against live
-// Quarm logs by the submitter.
+// class, plus the mod rod reuse timer. Cast-failure alerts are
+// community-submitted (Vortikai); patterns verified against live Quarm logs
+// by the submitter.
 func CasterAlertsPack() TriggerPack {
 	return TriggerPack{
 		PackName:    "Caster Alerts",
-		Description: "Cast-failure alerts for any casting class: insufficient mana, must stand to cast, and target unaffected.",
+		Description: "Alerts for any casting class: insufficient mana, must stand to cast, target unaffected, and a 5-minute reuse timer for mod rods (Modulating Rod, Rod of Mystical Transvergance).",
 		Triggers: []Trigger{
 			{
 				Name:     "Insufficient Mana",
@@ -3004,6 +3005,43 @@ func CasterAlertsPack() TriggerPack {
 				Actions: []Action{
 					{Type: ActionOverlayText, Text: "TARGET UNAFFECTED", DurationSecs: 3, Color: "#ffaa00"},
 				},
+			},
+			{
+				// Magician-summoned mana rods. The items and spells all carry a
+				// recast of 0 in quarm.db; EQMacEmu hardcodes 300s for
+				// Modulation (zone/spells.cpp), and back-to-back uses of the
+				// larger rod in live logs bunch at 300s too. The HP cost is
+				// logged on the same line ("You modulate.  You have taken 225
+				// points of damage."), so the pattern can't end at the emote.
+				//
+				// A buff-type timer, like the other reuse countdowns: a
+				// detrimental one would bind to the current combat target and
+				// be cleared when that mob dies. No SpellID, so duration foci
+				// don't stretch it.
+				Name:              "Mod Rod",
+				Enabled:           true,
+				Pattern:           `^You (?:modulate|experience a mystical transvergance)\.(?:\s.*)?$`,
+				TimerType:         TimerTypeBuff,
+				TimerDurationSecs: 300,
+				TimerAlerts: []TimerAlert{
+					{
+						ID:           "mod-rod-ready-text",
+						Seconds:      1,
+						Type:         TimerAlertTypeOverlayText,
+						Text:         "MOD ROD READY",
+						DurationSecs: 5,
+						Color:        "#66ccff",
+					},
+					{
+						ID:          "mod-rod-ready-tts",
+						Seconds:     1,
+						Type:        TimerAlertTypeTextToSpeech,
+						TTSTemplate: "Mod rod ready",
+						TTSVolume:   100,
+					},
+				},
+				PackName: "Caster Alerts",
+				Actions:  []Action{},
 			},
 		},
 	}
