@@ -22,7 +22,7 @@ func TestItemMacroInfo(t *testing.T) {
 	if _, ok := got[99999999]; ok {
 		t.Error("unknown item present")
 	}
-	if i := got[boots]; i.Click == "" || i.WornOnly || !i.Swappable || i.Slots != 1<<19 {
+	if i := got[boots]; i.Click == "" || i.WornOnly || i.ClassOnly || !i.Swappable || i.Slots != 1<<19 {
 		t.Errorf("Journeyman's Boots = %+v", i)
 	}
 	if got[rod].Click != "Mystical Transvergance" {
@@ -47,7 +47,7 @@ func TestItemMacroInfo(t *testing.T) {
 		WHERE i.clicktype = 4 AND i.itemclass = 0 AND i.stackable = 3 AND i.itemtype = 10 LIMIT 1`).Scan(&mustEquip); err != nil {
 		t.Fatal(err)
 	}
-	if got, err = d.ItemMacroInfo([]int{mustEquip}); err != nil || !got[mustEquip].WornOnly {
+	if got, err = d.ItemMacroInfo([]int{mustEquip}); err != nil || !got[mustEquip].WornOnly || !got[mustEquip].ClassOnly {
 		t.Errorf("must-equip click = %+v, %v", got[mustEquip], err)
 	}
 }

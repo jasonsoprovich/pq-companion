@@ -104,12 +104,14 @@ func TestMacroCommands(t *testing.T) {
 		"General1\tBox of Abu-Kar\t11703\t1\t10\n" +
 		"General1-Slot1\tRod of Mystical Transvergance\t3426\t0\t0\n" +
 		"General1-Slot2\tWand of Tranquility\t26768\t1\t0\n" +
-		"General1-Slot3\tFrom the Future\t99999999\t1\t0\n"
+		"General1-Slot3\tFrom the Future\t99999999\t1\t0\n" +
+		"General1-Slot4\tFungus Covered Great Stick\t10895\t1\t0\n" +
+		"General1-Slot5\tCobalt Breastplate\t4516\t1\t0\n"
 	if err := os.WriteFile(filepath.Join(eqDir, "Warry-Inventory.txt"), []byte(export), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, resp, body = call("Warry")
-	if resp.InventoryAt == nil || resp.WornKnown || len(resp.Slots) != 4 {
+	if resp.InventoryAt == nil || resp.WornKnown || len(resp.Slots) != 6 {
 		t.Fatalf("with export: %s", body)
 	}
 	if s := resp.Slots[0]; s.Slot != 22 || s.Capacity != 10 || s.BagSize != 4 || s.Swappable {
@@ -118,10 +120,18 @@ func TestMacroCommands(t *testing.T) {
 	if s := resp.Slots[1]; s.Click == "" || s.ClickBlocked == "" {
 		t.Errorf("spent rod = %+v", s)
 	}
-	if s := resp.Slots[2]; s.Wearable || s.Click == "" || s.ClickBlocked != "" {
+	if s := resp.Slots[2]; s.Wearable || s.Click == "" || !strings.Contains(s.ClickBlocked, "class") {
 		t.Errorf("enchanter wand on a warrior = %+v", s)
 	}
 	if s := resp.Slots[3]; !s.Swappable || !s.Wearable {
 		t.Errorf("unknown item = %+v", s)
+	}
+	// Any class can click a type 1 item it can't wear.
+	if s := resp.Slots[4]; s.Wearable || s.Click == "" || s.ClickBlocked != "" {
+		t.Errorf("stick on a warrior = %+v", s)
+	}
+	// A must-equip clicky sitting in a bag.
+	if s := resp.Slots[5]; s.Click == "" || s.ClickBlocked != "only works while worn" {
+		t.Errorf("bagged must-equip breastplate = %+v", s)
 	}
 }

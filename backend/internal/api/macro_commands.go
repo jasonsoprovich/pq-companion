@@ -159,6 +159,8 @@ func (h *zealHandler) macroCommandSlots(slots []zeal.MacroSlot, classBit, raceBi
 			case info.Click == "":
 			case s.Entry.RawCount == 0:
 				row.ClickBlocked = "has no charges left"
+			case info.ClassOnly && classBit != 0 && info.Classes&classBit == 0:
+				row.ClickBlocked = "can’t be clicked by this class"
 			case info.WornOnly && !worn:
 				row.ClickBlocked = "only works while worn"
 			}

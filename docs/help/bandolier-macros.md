@@ -24,7 +24,7 @@ The in-game macro grid mirrors EverQuest's real 2-column social layout, with dra
 
 The wand button beside a macro line opens the command builder, which writes the line for you:
 
-- **Use item** lists your clickies and writes a `/useitem` line. Items inside bags need Zeal's click from inventory option.
+- **Use item** lists your clickies and writes a `/useitem` line. Items inside bags need Zeal's click from inventory option. Some clickies only work while worn, and some only for the item's own classes; those are greyed out with the reason.
 - **Swap items** takes two slots and writes a `/swap` line. Slots that can't work, such as a bag or an item you can't wear there, are greyed out with the reason. By default the line swaps the two slots back and forth. **Find by name** instead looks for the item anywhere in your bags, but won't swap a worn item back.
 - **AAs** and **Disciplines** list what your class can activate and write `/alt activate` and `/discipline` lines.
 

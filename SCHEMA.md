@@ -64,7 +64,7 @@ CREATE TABLE items (
   stacksize     int          -- max stack size
   -- Effects (all follow pattern: effectid, type, level, level2)
   clickeffect   int          -- spell ID for click effect
-  clicktype     int          -- 0=none, 1=worn, 4=click anywhere, 5=click worn
+  clicktype     int          -- 0=none, 1=any slot, any class, 3=expendable, 4=must be worn, 5=any slot, item's classes only
   proceffect    int          -- spell ID for weapon proc
   worneffect    int          -- spell ID for worn (focus/innate) effect
   focuseffect   int          -- spell ID for focus effect

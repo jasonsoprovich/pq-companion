@@ -19,6 +19,7 @@ type ItemMacroInfo struct {
 	Icon      int
 	Click     string // click spell name; "" when /useitem never accepts it
 	WornOnly  bool   // the click works only while the item is worn
+	ClassOnly bool   // the server refuses the click to classes not in Classes
 	Swappable bool   // a common item: not a bag, not a book
 	Slots     int    // worn-slot bitmask
 	Classes   int
@@ -28,11 +29,16 @@ type ItemMacroInfo struct {
 }
 
 // ItemMacroInfo looks the given items up in one query. Unknown ids are
-// omitted. The click rules mirror Zeal's is_valid_item_to_use.
+// omitted. The click rules mirror Zeal's is_valid_item_to_use and the
+// server's Mob::DoCastSpell checks (zone/spells.cpp).
 func (db *DB) ItemMacroInfo(ids []int) (map[int]ItemMacroInfo, error) {
 	out := make(map[int]ItemMacroInfo, len(ids))
 	if len(ids) == 0 {
 		return out, nil
+	}
+	fromBags, err := db.mustEquipClicksFromBags()
+	if err != nil {
+		return nil, err
 	}
 	args := make([]any, len(ids))
 	for i, id := range ids {
@@ -61,13 +67,32 @@ func (db *DB) ItemMacroInfo(ids []int) (map[int]ItemMacroInfo, error) {
 			switch clickType {
 			case clickTypeClick, clickTypeExpendable, clickTypeCanEquip:
 				info.Click = spell
+				info.ClassOnly = clickType == clickTypeCanEquip
 			case clickTypeMustEquip:
-				info.Click, info.WornOnly = spell, true
+				info.Click, info.ClassOnly, info.WornOnly = spell, true, !fromBags
 			}
 		}
 		out[id] = info
 	}
 	return out, rows.Err()
+}
+
+// mustEquipClicksFromBags reads Quarm's EnableMustEquipClickFromBags rule.
+// When it's on, the server loads every must-equip clicky as a can-equip one,
+// so those work from bags too. It has been off since it was added with the
+// click-from-bags support (EQMacEmu #343, 2026-02-16). Ruleset 1 is the live
+// one; a missing row counts as off, the answer that can't mislead anyone.
+func (db *DB) mustEquipClicksFromBags() (bool, error) {
+	var on bool
+	err := db.QueryRow(`
+		SELECT COALESCE((
+			SELECT LOWER(rule_value) IN ('true', '1') FROM rule_values
+			WHERE rule_name = 'Quarm:EnableMustEquipClickFromBags'
+			ORDER BY ruleset_id = 1 DESC LIMIT 1), 0)`).Scan(&on)
+	if err != nil {
+		return false, fmt.Errorf("query must-equip click rule: %w", err)
+	}
+	return on, nil
 }
 
 // clickableItemType excludes the types the client refuses to click: food,
