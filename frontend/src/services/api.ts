@@ -36,6 +36,7 @@ import type {
   ZealInstallStatus,
   ZealPipeStatus,
   ZealSettings,
+  MacroCommands,
 } from '../types/zeal'
 import type { KeysResponse, KeysProgressResponse } from '../types/keys'
 import type { CharacterRecap, ProgressEvent } from '../types/progress'
@@ -1389,6 +1390,10 @@ export function getScrollSpellIdsForItems(itemIds: number[]): Promise<Record<num
 export function getZealSpellbook(character?: string): Promise<ZealSpellbookResponse> {
   const qs = character ? `?character=${encodeURIComponent(character)}` : ''
   return get<ZealSpellbookResponse>(`/api/zeal/spells${qs}`)
+}
+
+export function getMacroCommands(character: string): Promise<MacroCommands> {
+  return get<MacroCommands>(`/api/zeal/macro-commands?character=${encodeURIComponent(character)}`)
 }
 
 export function getAllInventories(): Promise<AllInventoriesResponse> {

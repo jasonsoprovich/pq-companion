@@ -229,3 +229,45 @@ export interface ZealSettings {
   pipe_matches: boolean
   capabilities: ZealCapRow[]
 }
+
+// GET /api/zeal/macro-commands: what the macro command builder can offer for
+// a character. Slot numbers are the ones Zeal's /useitem and /swap take.
+export interface MacroCommandSlot {
+  label: string
+  bag: number // 0 = worn and general slots, 1-8 = inside that bag
+  slot: number
+  item_id: number // 0 = empty
+  name: string
+  icon: number
+  count: number
+  click: string // click effect name, '' when it can't be clicked
+  click_blocked: string // why it can't be clicked where it is, '' when it can
+  capacity: number // bags: number of slots
+  bag_size: number // bags: largest item size accepted
+  swappable: boolean
+  wearable: boolean
+  worn_mask: number
+  size: number
+}
+
+export interface MacroCommandAA {
+  id: number
+  name: string
+  trained: boolean
+}
+
+export interface MacroCommandDiscipline {
+  name: string
+  keyword: string
+  level: number
+  usable: boolean
+}
+
+export interface MacroCommands {
+  inventory_at: string | null // null = no inventory export found
+  worn_known: boolean // false = the export's worn rows weren't recognized
+  class_known: boolean
+  slots: MacroCommandSlot[]
+  aas: MacroCommandAA[]
+  disciplines: MacroCommandDiscipline[]
+}

@@ -13,6 +13,7 @@ import {
   Save,
   Trash2,
   Undo2,
+  Wand2,
   X,
 } from 'lucide-react'
 import {
@@ -42,6 +43,9 @@ import { formatKeybind } from '../lib/eqKeybind'
 import { useActiveCharacter } from '../contexts/ActiveCharacterContext'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { BuffPicker } from '../components/BuffPicker'
+import { InventoryExportNote, MacroCommandBuilder, MacroLineCheck } from '../components/MacroCommandBuilder'
+import { useMacroCommands } from '../hooks/useMacroCommands'
+import { parseLine } from '../lib/macroCommands'
 import { SpellIcon } from '../components/Icon'
 import { fetchSpellCached, getCachedSpell } from '../lib/spellCache'
 
@@ -335,6 +339,7 @@ function CancelbuffBuilder({
 // ── Button editor modal ──────────────────────────────────────────────────────
 
 interface ButtonEditorProps {
+  character: string
   initial: MacroButton
   palette: Map<number, MacroColor>
   buttons: MacroButton[]
@@ -346,6 +351,7 @@ interface ButtonEditorProps {
 }
 
 function ButtonEditor({
+  character,
   initial,
   palette,
   buttons,
@@ -363,6 +369,10 @@ function ButtonEditor({
     while (l.length < LINE_COUNT) l.push('')
     return l.slice(0, LINE_COUNT)
   })
+  // What the line checks compare against; the builder loads its own copy.
+  const { data: commandData } = useMacroCommands(character)
+  // Index of the line the command builder is open for.
+  const [buildingLine, setBuildingLine] = useState<number | null>(null)
   const [destPage, setDestPage] = useState(initial.page)
   const [destButton, setDestButton] = useState(initial.button)
 
@@ -478,7 +488,8 @@ function ButtonEditor({
             </span>
             <span className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
               Tip: start a line with <code style={{ color: 'var(--color-foreground)' }}>/cancelbuff</code> to
-              build a buff-strip hotkey by name (no spell ids to look up).
+              build a buff-strip hotkey by name, or use{' '}
+              <Wand2 size={10} className="inline" /> to pick an item, swap, AA or discipline.
             </span>
             {lines.map((l, i) => (
               <div key={i} className="flex flex-col gap-1">
@@ -494,6 +505,17 @@ function ButtonEditor({
                     className="flex-1 rounded px-2 py-1 font-mono text-xs outline-none"
                     style={{ backgroundColor: 'var(--color-surface-2)', border: '1px solid var(--color-border)', color: 'var(--color-foreground)' }}
                   />
+                  <button
+                    onClick={() => setBuildingLine(i)}
+                    title="Build this line from your items, AAs or disciplines"
+                    aria-label={`Build line ${i + 1}`}
+                    style={{ color: 'var(--color-muted-foreground)' }}
+                  >
+                    <Wand2 size={14} />
+                  </button>
+                </div>
+                <div className="ml-6 empty:hidden">
+                  <MacroLineCheck line={l} data={commandData} />
                 </div>
                 {isCancelbuffLine(l) && (
                   <div className="ml-6">
@@ -502,6 +524,11 @@ function ButtonEditor({
                 )}
               </div>
             ))}
+            {lines.some((l) => parseLine(l)) && (
+              <div className="ml-6">
+                <InventoryExportNote data={commandData} />
+              </div>
+            )}
           </div>
 
           {/* Move / clone to another page or slot */}
@@ -621,6 +648,17 @@ function ButtonEditor({
             Apply
           </button>
         </div>
+        {buildingLine !== null && (
+          <MacroCommandBuilder
+            character={character}
+            currentLine={lines[buildingLine]}
+            onInsert={(line) => {
+              setLine(buildingLine, line)
+              setBuildingLine(null)
+            }}
+            onClose={() => setBuildingLine(null)}
+          />
+        )}
       </div>
     </div>
   )
@@ -978,6 +1016,8 @@ export default function CharacterMacrosPage(): React.ReactElement {
     | null
   >(null)
   const [importing, setImporting] = useState(false)
+  // The copy-only command builder, which works without any macro file.
+  const [building, setBuilding] = useState(false)
   const [importState, setImportState] = useState<{ sourceCharacter: string; rows: ImportRow[] } | null>(null)
   const [draggingBtn, setDraggingBtn] = useState<number | null>(null)
   // Zeal Page 10 keybinds for the viewed character, from eqclient.ini. Null
@@ -1052,6 +1092,10 @@ export default function CharacterMacrosPage(): React.ReactElement {
   const viewedChar = characters.find((c) => c.name === viewed) ?? null
   const classIndex = viewedChar?.class ?? -1
   const filenames = useMemo(() => files.map((f) => f.character), [files])
+  const builderNames = useMemo(
+    () => Array.from(new Set([...characters.map((c) => c.name), ...filenames])).sort(),
+    [characters, filenames],
+  )
   const originalViewedFile = originalFiles.find((f) => f.character === viewed) ?? null
   const dirty = fileIsDirty(viewedFile, originalViewedFile)
   const dirtyNames = files
@@ -1365,6 +1409,14 @@ export default function CharacterMacrosPage(): React.ReactElement {
           <Save size={12} className={saving ? 'animate-pulse' : ''} /> Save
         </button>
         <button
+          onClick={() => setBuilding(true)}
+          className="flex items-center gap-1 rounded px-2 py-1 text-xs"
+          style={{ color: 'var(--color-muted-foreground)', border: '1px solid var(--color-border)' }}
+          title="Build a macro line to copy and paste into the game"
+        >
+          <Wand2 size={12} /> Command builder
+        </button>
+        <button
           onClick={handleImportClick}
           disabled={!viewedFile || saving || importing}
           className="flex items-center gap-1 rounded px-2 py-1 text-xs disabled:opacity-40"
@@ -1584,8 +1636,17 @@ export default function CharacterMacrosPage(): React.ReactElement {
         )}
       </div>
 
+      {building && (
+        <MacroCommandBuilder
+          character={builderNames.find((n) => n === (viewed || active)) ?? builderNames[0] ?? ''}
+          characters={builderNames}
+          onClose={() => setBuilding(false)}
+        />
+      )}
+
       {editing && editingButton && viewedFile && (
         <ButtonEditor
+          character={viewedFile.character}
           initial={editingButton}
           palette={palette}
           buttons={viewedFile.buttons}
