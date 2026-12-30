@@ -1,5 +1,7 @@
 package trigger
 
+import "sort"
+
 // disciplineReuse mirrors EQMacEmu's Client::CastDiscipline /
 // DisciplineUseLevel (zone/effects.cpp) for the discipline spell IDs the
 // built-in packs time. The server derives a disc's reuse from the caster's
@@ -100,4 +102,74 @@ func DisciplineReuseSecs(spellID, class, level int) (int, bool) {
 		secs = 234
 	}
 	return secs, true
+}
+
+// disciplineCommands maps a discipline's spell ID to its display name and the
+// keyword the client's /discipline command takes. The keywords come from the
+// client's own usage strings (eqstr_en.txt 12996-13003) and include its
+// spellings: "precise", "beastialrage", "hundredfist".
+var disciplineCommands = map[int]struct{ name, keyword string }{
+	4498: {"Aggressive", "aggressive"},
+	4499: {"Defensive", "defensive"},
+	4500: {"Holyforge", "holyforge"},
+	4501: {"Precision", "precise"},
+	4502: {"Voiddance", "voiddance"},
+	4503: {"Evasive", "evasive"},
+	4504: {"Leechcurse", "leechcurse"},
+	4505: {"Deadeye", "deadeye"},
+	4506: {"Trueshot", "trueshot"},
+	4507: {"Silentfist", "silentfist"},
+	4508: {"Ashenhand", "ashenhand"},
+	4509: {"Whirlwind", "whirlwind"},
+	4510: {"Stonestance", "stonestance"},
+	4511: {"Thunderkick", "thunderkick"},
+	4512: {"Innerflame", "innerflame"},
+	4513: {"Hundred Fists", "hundredfist"},
+	4514: {"Mighty Strike", "mightystrike"},
+	4515: {"Nimble", "nimble"},
+	4516: {"Deftdance", "deftdance"},
+	4517: {"Kinesthetics", "kinesthetics"},
+	4518: {"Sanctification", "sanctification"},
+	4519: {"Weapon Shield", "weaponshield"},
+	4520: {"Unholy Aura", "unholyaura"},
+	4585: {"Resistant", "resistant"},
+	4586: {"Puretone", "puretone"},
+	4587: {"Fearless", "fearless"},
+	4670: {"Fortitude", "fortitude"},
+	4671: {"Protective Spirit", "protectivespirit"},
+	4672: {"Charge", "charge"},
+	4673: {"Counterattack", "counterattack"},
+	4674: {"Furious", "furious"},
+	4675: {"Fellstrike", "fellstrike"},
+	4676: {"Duelist", "duelist"},
+	4677: {"Blinding Speed", "blindingspeed"},
+	4678: {"Bestial Rage", "beastialrage"},
+}
+
+// ClassDiscipline is one discipline a class can use.
+type ClassDiscipline struct {
+	Name    string `json:"name"`
+	Keyword string `json:"keyword"` // argument to the client's /discipline
+	Level   int    `json:"level"`
+}
+
+// DisciplinesForClass lists a class's disciplines (0-based class index) in
+// level order. Empty for casters and unknown classes.
+func DisciplinesForClass(class int) []ClassDiscipline {
+	out := []ClassDiscipline{}
+	for id, d := range disciplineReuseBySpell {
+		level, ok := d.useLevel[class]
+		if !ok {
+			continue
+		}
+		cmd := disciplineCommands[id]
+		out = append(out, ClassDiscipline{Name: cmd.name, Keyword: cmd.keyword, Level: level})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Level != out[j].Level {
+			return out[i].Level < out[j].Level
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }

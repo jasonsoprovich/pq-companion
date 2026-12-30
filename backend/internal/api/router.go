@@ -440,6 +440,7 @@ func NewRouter(database *db.DB, hub *ws.Hub, cfgMgr *config.Manager, zealWatcher
 			r.Get("/macros", zealH.macros)
 			r.Put("/macros", zealH.updateMacros)
 			r.Get("/macros/all", zealH.allMacros)
+			r.Get("/macro-commands", zealH.macroCommands)
 			r.Post("/macros/parse-file", zealH.parseMacrosFile)
 			r.Get("/keybinds/page10", zealH.page10Keybinds)
 			r.Put("/keybinds/page10", zealH.updatePage10Keybinds)

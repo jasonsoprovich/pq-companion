@@ -162,7 +162,8 @@ func parseInventoryLine(line string) (InventoryEntry, bool) {
 		return InventoryEntry{}, false
 	}
 
-	count, _ := strconv.Atoi(strings.TrimSpace(parts[3]))
+	rawCount, _ := strconv.Atoi(strings.TrimSpace(parts[3]))
+	count := rawCount
 	if count == 0 {
 		count = 1
 	}
@@ -178,6 +179,7 @@ func parseInventoryLine(line string) (InventoryEntry, bool) {
 		ID:       id,
 		Count:    count,
 		Slots:    slots,
+		RawCount: rawCount,
 	}, true
 }
 

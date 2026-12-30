@@ -14,7 +14,10 @@ type InventoryEntry struct {
 	ID       int    `json:"id"`
 	Count    int    `json:"count"`
 	Slots    int    `json:"slots"` // bag capacity; 0 for non-containers
-	Icon     int    `json:"icon,omitempty"`
+	// RawCount is the count exactly as exported. Count turns 0 into 1, which
+	// hides a charged item with no charges left.
+	RawCount int `json:"-"`
+	Icon     int `json:"icon,omitempty"`
 	// MaxCharges is the item's full charge capacity, joined in by the API layer
 	// for rechargeable click items only (clickeffect > 0, maxcharges > 1); 0/omitted
 	// otherwise. When set, Count carries the item's current charge count, so the

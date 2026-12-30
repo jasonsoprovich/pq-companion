@@ -3221,6 +3221,10 @@ type AAInfo struct {
 	MaxLevel    int    `json:"max_level"`
 	Type        int    `json:"type"` // 1=General, 2=Archetype, 3=Class, 4=PoP Advance, 5=PoP Ability
 	Description string `json:"description,omitempty"`
+	// Activated marks an ability the player triggers, as opposed to a passive.
+	// Every activated row has a reuse time, including the ones with no spell
+	// (Escape, Rampage, Mass Group Buff).
+	Activated bool `json:"activated"`
 }
 
 // LookupAANames returns a map of eqmacid → name for the given AA indexes.
@@ -3307,7 +3311,7 @@ func (db *DB) ListAvailableAAs(class int) ([]AAInfo, error) {
 	}
 	mask := 1 << class
 	rows, err := db.Query(
-		`SELECT eqmacid, name, cost, cost_inc, max_level, type, classes
+		`SELECT eqmacid, name, cost, cost_inc, max_level, type, classes, spell_refresh > 0
 		 FROM altadv_vars
 		 WHERE name != 'NOT USED'
 		   AND cost > 0
@@ -3324,7 +3328,7 @@ func (db *DB) ListAvailableAAs(class int) ([]AAInfo, error) {
 	for rows.Next() {
 		var info AAInfo
 		var classes int
-		if err := rows.Scan(&info.AAID, &info.Name, &info.Cost, &info.CostInc, &info.MaxLevel, &info.Type, &classes); err != nil {
+		if err := rows.Scan(&info.AAID, &info.Name, &info.Cost, &info.CostInc, &info.MaxLevel, &info.Type, &classes, &info.Activated); err != nil {
 			return nil, fmt.Errorf("scan aa: %w", err)
 		}
 		if effectiveAAClasses(info.AAID, classes)&mask == 0 {
